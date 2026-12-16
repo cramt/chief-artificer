@@ -1,0 +1,77 @@
+lockfileVersion: '9.0'
+
+settings:
+  autoInstallPeers: true
+  excludeLinksFromLockfile: false
+
+patchedDependencies:
+  is-number@^7.0.0: 0ade1ff0e0b6e7f3c5f2a0c7c1a3b2d4e5f60718293a4b5c6d7e8f9012345678
+  to-regex-range@*: 1bcd2ff0e0b6e7f3c5f2a0c7c1a3b2d4e5f60718293a4b5c6d7e8f9012345678
+
+importers:
+
+  .:
+    dependencies:
+      to-regex-range:
+        specifier: ^5.0.1
+        version: 5.0.1
+      num:
+        specifier: npm:is-number@7.0.0
+        version: is-number@7.0.0
+      local-thing:
+        specifier: link:packages/local-thing
+        version: link:packages/local-thing
+    devDependencies:
+      browserslist:
+        specifier: ^4.23.0
+        version: 4.23.0
+
+  packages/local-thing: {}
+
+packages:
+
+  browserslist@4.23.0:
+    resolution: {integrity: sha512-QW8ALxyvWvwbe7rjVwZvHrz4pjHsH8MBvE11gD7AidB3cp8xbLwWbbNXqFrzOtK2RXw2wwbeGEaT1jUmzxe2VQ==}
+    engines: {node: ^6 || ^7 || ^8 || ^9 || ^10 || ^11 || ^12 || >=13.7}
+    hasBin: true
+
+  update-browserslist-db@1.0.13:
+    resolution: {integrity: sha512-xebP81SNcPuNpPP3uzeW1NYXxI3rxyJzF3pD6sH4jE7o/IX+WtSpwnVU+qIsDPyk0d3hmFQ7mjqc6AtV604hbg==}
+    hasBin: true
+    peerDependencies:
+      browserslist: '>= 4.21.0'
+
+  fsevents@2.3.3:
+    resolution: {integrity: sha512-5xoDfX+fL7faATnagmWPpbFtwh/R77WmMMqqHGS65C3vvB0YHrgF+B1YmZ3441tMj5n63k0212XNoJwzlhffQw==}
+    engines: {node: ^8.16.0 || ^10.6.0 || >=11.0.0}
+    os: [darwin]
+
+  is-number@7.0.0:
+    resolution: {integrity: sha512-41Cifkg6e8TylSpdtTpeLVMqvSBEVzTttHvERD741+pnZ8ANv0004MRL43QKPDlK9cGvNp6NZWZUBlbGXYxxng==}
+    engines: {node: '>=0.12.0'}
+
+  to-regex-range@5.0.1:
+    resolution: {integrity: sha512-65P7iz6X5yEr1cwcgvQxbbIw7Uk3gOy5dIdtZ4rDveLqhrdJP+Li/Hx6tyK0NEb+2GCyneCMJiGqrADCSNk8sQ==}
+    engines: {node: '>=8.0'}
+
+snapshots:
+
+  browserslist@4.23.0:
+    dependencies:
+      update-browserslist-db: 1.0.13(browserslist@4.23.0)
+    optionalDependencies:
+      fsevents: 2.3.3
+
+  update-browserslist-db@1.0.13(browserslist@4.23.0):
+    dependencies:
+      browserslist: 4.23.0
+
+  fsevents@2.3.3:
+    optional: true
+
+  is-number@7.0.0: {}
+
+  to-regex-range@5.0.1:
+    dependencies:
+      is-number: 7.0.0
+      num: is-number@7.0.0

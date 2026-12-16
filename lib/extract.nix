@@ -32,7 +32,7 @@
       path = workspaceSrc + "/${patchInfo.path}";
       name = lib.strings.sanitizeDerivationName (builtins.baseNameOf patchInfo.path);
     } else null;
-  in runCommand "pnpm-pkg-${safeName}-${spec.version}" {
+  in runCommand (lib.strings.sanitizeDerivationName "pnpm-pkg-${safeName}-${spec.version}") {
     nativeBuildInputs = [ gnutar gzip nodejs ] ++ lib.optional hasPatch gitMinimal;
     inherit tarball;
     passthru = { inherit (spec) name version hasBin; };
@@ -44,7 +44,13 @@
     # This flag holds dir perms until the end of extraction. We then chmod
     # `u+rwX` so we can read everything; the trailing `chmod -R a-w` makes
     # the output read-only the way Nix store outputs typically are.
-    tar -xzf $tarball --strip-components=1 -C $out --delay-directory-restore
+    if [ -d "$tarball" ]; then
+      # A git dependency, already a source tree (lib/fetch.nix).
+      cp -r "$tarball/." $out/
+      rm -rf $out/.git
+    else
+      tar -xzf $tarball --strip-components=1 -C $out --delay-directory-restore
+    fi
     chmod -R u+rwX $out
 
     if command -v patchShebangs >/dev/null 2>&1; then

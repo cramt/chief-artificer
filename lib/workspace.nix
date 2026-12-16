@@ -27,6 +27,9 @@
   extraNativeBuildInputs ? [],
   extraNodeModuleSources ? [],
   noDevDependencies ? false,
+  # Fail evaluation when pnpm-lock.yaml no longer matches an importer's
+  # package.json, as `pnpm install --frozen-lockfile` does.
+  frozenLockfile ? true,
   appSrc ? null,
   # Run workspace packages' `prepare` scripts, as `pnpm install` does, and
   # build every app against the prepared packages. See "Workspace `prepare`
@@ -75,54 +78,59 @@
   # Pipeline stages. Each is lazy — only evaluated when consumed downstream.
   # ---------------------------------------------------------------------------
 
-  # Stage 1: YAML lockfile → Nix attrset (IFD via Python/PyYAML).
-  # pnpmWorkspaceYaml is needed for pnpm 11+ patchedDependencies paths.
-  parsed = (callPackage ./lockfile.nix {}) pnpmLockYaml pnpmWorkspaceYaml;
+  # Stage 1: lockfile → install plan, computed by pnpm itself (builtins.wasm):
+  # the frozen-lockfile check against every importer's package.json, which
+  # optional deps this platform skips, pnpm's virtual store names, and each
+  # importer's closure and hoisted aliases.
+  npmOs = {
+    linux = "linux";
+    darwin = "darwin";
+  }.${stdenv.hostPlatform.parsed.kernel.name} or stdenv.hostPlatform.parsed.kernel.name;
+  npmCpu = {
+    x86_64 = "x64";
+    aarch64 = "arm64";
+    i686 = "ia32";
+    armv7l = "arm";
+  }.${stdenv.hostPlatform.parsed.cpu.name} or stdenv.hostPlatform.parsed.cpu.name;
+  parsed = (callPackage ./lockfile.nix {}) pnpmLockYaml pnpmWorkspaceYaml ({
+      target = {
+        os = npmOs;
+        cpu = npmCpu;
+        # What pnpm's libc detection reports: musl or glibc on Linux, nothing
+        # it can name elsewhere.
+        libc =
+          if !stdenv.hostPlatform.isLinux
+          then "unknown"
+          else if stdenv.hostPlatform.isMusl
+          then "musl"
+          else "glibc";
+        nodeVersion = nodejs.version;
+      };
+      includeDev = !noDevDependencies;
+    }
+    // lib.optionalAttrs frozenLockfile {
+      readManifest = id: let
+        file = workspaceRoot + "/${id}/package.json";
+      in
+        if builtins.pathExists file
+        then builtins.readFile file
+        else null;
+    });
 
-  # Stage 1.5: Platform filtering — drop packages and snapshots whose os/cpu
-  # fields don't match the build host. Prevents fetching and extracting ~292
-  # irrelevant tarballs on linux-x64 for a typical monorepo.
-  nixToNpmOs = {
-    "x86_64-linux" = "linux";   "aarch64-linux" = "linux";
-    "x86_64-darwin" = "darwin";  "aarch64-darwin" = "darwin";
-  };
-  nixToNpmCpu = {
-    "x86_64-linux" = "x64";     "aarch64-linux" = "arm64";
-    "x86_64-darwin" = "x64";    "aarch64-darwin" = "arm64";
-  };
-  hostSystem = stdenv.hostPlatform.system;
-  npmOs = nixToNpmOs.${hostSystem} or null;
-  npmCpu = nixToNpmCpu.${hostSystem} or null;
+  # Stage 2: one fetch per package: fetchurl by integrity, fetchGit by commit
+  fetched = (callPackage ./fetch.nix {}) parsed;
 
-  matchesPlatform = pkgId: let
-    spec = parsed.packages.${pkgId} or {};
-    osField = spec.os or null;
-    cpuField = spec.cpu or null;
-  in
-    (osField == null || npmOs == null || builtins.elem npmOs osField)
-    && (cpuField == null || npmCpu == null || builtins.elem npmCpu cpuField);
-
-  platformParsed = parsed // {
-    packages = filterAttrs (id: _: matchesPlatform id) parsed.packages;
-    snapshots = filterAttrs (_: snap:
-      (snap.workspace or false) || matchesPlatform snap.package
-    ) parsed.snapshots;
-  };
-
-  # Stage 2: one fetchurl per unique name@version (platform-filtered)
-  fetched = (callPackage ./fetch.nix {}) platformParsed;
-
-  # Stage 3: one tar extraction + patchShebangs per package (platform-filtered)
+  # Stage 3: one extraction + patchShebangs per package
   # workspace is passed so extract can apply pnpm patches (patchedDependencies).
-  extracted = (callPackage ./extract.nix {}) platformParsed fetched workspaceRoot;
+  extracted = (callPackage ./extract.nix {}) parsed fetched workspaceRoot;
 
   # Stage 4: per-snapshot cell derivations + thin compose symlink layers
-  farmLib = (callPackage ./farm.nix {}) platformParsed extracted;
+  farmLib = (callPackage ./farm.nix {inherit nodejs;}) parsed extracted;
 
   # Stage 5: per-importer node_modules, each with its own closure-pruned
   # compose layer over the shared cells
-  nm = (callPackage ./nodeModules.nix {}) platformParsed farmLib;
-  inherit (nm) mkImporterNodeModules isWorkspaceKey encodeKey;
+  nm = (callPackage ./nodeModules.nix {}) parsed farmLib;
+  inherit (nm) mkImporterNodeModules isWorkspaceKey;
 
   # ---------------------------------------------------------------------------
   # Importers: workspace root (".") + apps + shared packages.
@@ -145,6 +153,7 @@
   importerNodeModules = listToAttrs (map (path: {
     name = path;
     value = mkImporterNodeModules {
+      importerId = path;
       name =
         if path == "."
         then "root"
@@ -491,8 +500,7 @@
     # app's closure, so its hash only moves when that closure does.
     appHoistFarm = farmLib.composeFor
       "pnpm-hoist-${lib.strings.sanitizeDerivationName app.name}"
-      (lib.unique (lib.flatten
-        (map (p: attrValues (importerTopLevelDeps p)) appComponents)));
+      (filter (p: parsed.importers ? ${p}) (lib.unique ([app.path] ++ extraImporters ++ appComponents)));
     hoistSetup = ''
       ln -sfn "${appHoistFarm}/.pnpm/node_modules" "$NIX_BUILD_TOP/.p2n-hoist"
     '';

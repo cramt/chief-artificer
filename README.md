@@ -15,9 +15,11 @@ primitives (`fetchurl`, `runCommand`, hardlinks, symlinks).
 - **No pnpm install at build time.** Packages are fetched individually
   via `fetchurl` with integrity hashes from the lockfile, then assembled
   into pnpm's virtual store layout.
-- **Platform filtering.** Native binaries for foreign platforms (e.g.
-  `@esbuild/win32-x64` on a linux build) are automatically excluded.
-  Cuts the store size roughly in half for typical monorepos.
+- **pnpm plans, Nix builds.** pnpm's own Rust crates, run at eval time
+  through `builtins.wasm`, decide what gets installed and how it's laid
+  out: native binaries for other platforms (`@esbuild/win32-x64`, musl
+  builds on glibc) are skipped exactly as `pnpm install` skips them, and a
+  stale lockfile fails evaluation with pnpm's frozen-lockfile error.
 - **Per-dependency caching.** Every snapshot is its own derivation
   ("cell"); the shared `.pnpm/` view is a pure-symlink compose layer per
   app, pruned to that app's dependency closure. Bumping a dep rebuilds
@@ -223,13 +225,13 @@ pnpm2nix.nodeModules # parsed → farmLib → { mkImporterNodeModules, ... }
 pnpm-lock.yaml
       |
       v
- [lockfile]     IFD: Python/PyYAML parses YAML to JSON to Nix attrset
+ [lockfile]     builtins.wasm: pnpm's crates plan the install
       |
       v
-  [fetch]       One fetchurl per unique package (content-addressed)
+  [fetch]       fetchurl by integrity, or fetchGit by commit
       |
       v
- [extract]      Untar + patchShebangs per package
+ [extract]      Unpack + patchShebangs (+ patches) per package
       |
       v
   [cells]       One derivation per snapshot (dep cycles share a cell);
@@ -244,23 +246,32 @@ pnpm-lock.yaml
  [workspace]    Per-app stdenv.mkDerivation (pnpm run build)
 ```
 
-## Platform Filtering
+## What pnpm decides
 
-Packages with `os`/`cpu` fields in the lockfile (esbuild, rollup, sharp,
-workerd, turbo, etc.) are automatically filtered by the build platform.
-On linux-x64, darwin/windows/android/aix variants are excluded entirely —
-not fetched, not extracted, not staged.
+pnpm2nix doesn't reimplement pnpm. pnpm's own Rust crates (from the
+[`cramt/pnpm`](https://github.com/cramt/pnpm/tree/wasm-pure-lockfile) fork,
+see [pnpm/pnpm#19163](https://github.com/orgs/pnpm/discussions/19163)) run at
+eval time through `builtins.wasm` and plan the install. Nix only fetches,
+builds and lays out the store. pnpm decides:
 
-Supported platform mappings:
-
-| Nix system | npm os | npm cpu |
-|---|---|---|
-| `x86_64-linux` | `linux` | `x64` |
-| `aarch64-linux` | `linux` | `arm64` |
-| `x86_64-darwin` | `darwin` | `x64` |
-| `aarch64-darwin` | `darwin` | `arm64` |
-
-Unknown systems fall back to including everything (no filtering).
+- **Whether the lockfile is current.** With `frozenLockfile = true` (the
+  default), evaluation fails when an importer's `package.json` no longer
+  matches the lockfile, with pnpm's own frozen-lockfile message.
+  `overrides`, catalogs and `ignoredOptionalDependencies` apply the way they
+  do in pnpm.
+- **What the platform installs.** Optional dependencies whose `os`, `cpu`,
+  `libc` or `engines` don't fit the Nix host platform are skipped, as
+  `pnpm install` skips them. A non-optional mismatch is installed anyway,
+  as pnpm does, unless `engineStrict` is set.
+- **Directory names** under `node_modules/.pnpm/`, including pnpm's hashing
+  of long names (`virtualStoreDirMaxLength`).
+- **Each importer's closure and hoisting.** An importer's store is what
+  pnpm's `filter_by_importers` keeps for it, and its hoisted aliases are what
+  pnpm's hoist pass picks for that closure (`hoistPattern`,
+  `publicHoistPattern`, `shamefullyHoist`).
+- **Patches**, matched by exact version, version range or bare name.
+- **Which dependencies may run build scripts** (`allowBuilds`,
+  `dangerouslyAllowAllBuilds`).
 
 ## Requirements
 
@@ -269,26 +280,28 @@ Unknown systems fall back to including everything (no filtering).
   (the `packageManagerDependencies` pin) are handled; that document is
   skipped.
 - **Nix with flakes** enabled.
-- **Lockfile parsing** takes one of two paths, picked automatically:
-  - On Determinate Nix with the `wasm-builtin` experimental feature on,
-    pnpm's own Rust lockfile parser runs at eval time through
-    `builtins.wasm` (`lib/p2n.wasm`, built from `wasm/`). No IFD. This
-    also reads pnpm 13's next lockfile format.
-  - Everywhere else, it falls back to IFD (Import From Derivation) through
-    `lib/parser.py`, which needs Python 3 + PyYAML at eval time. These come
-    from nixpkgs and are cached after the first eval.
+- **Determinate Nix with `builtins.wasm`**: the `wasm-builtin`
+  experimental feature, e.g.
+  `nix.settings.experimental-features = [ "wasm-builtin" ];`. This branch
+  treats it as a given; the `main` branch parses lockfiles without it.
 
 ## Limitations
 
-- **Dependency lifecycle scripts** (`postinstall`, etc.) are not run;
-  only workspace packages' own `prepare` is. Packages like
-  esbuild and sharp that ship prebuilt binaries work fine; packages that
-  compile native code in postinstall will not.
-- **Git/tarball dependencies** without integrity hashes are unsupported —
-  there's no hash to fetch them content-addressed. pnpm2nix fails at parse
-  time with a clear error naming the offending dependency, rather than
-  silently dropping it (which would surface as a runtime module-not-found).
-  Only registry tarballs with `integrity` in the lockfile are supported.
+- **Dependency build scripts run in the sandbox.** A dependency
+  `allowBuilds` approves runs its preinstall/install/postinstall (or
+  `node-gyp rebuild`) inside its cell derivation, with no network. Scripts
+  that download something (a prebuilt binary, a browser) fail there; deny
+  them in `allowBuilds`, the way pnpm users already do for puppeteer.
+- **Git dependencies are fetched at eval time** with `builtins.fetchGit`,
+  pinned to the commit in the lockfile. pnpm also runs `prepare` for
+  git-hosted packages; pnpm2nix doesn't yet. Tarball URLs with neither an
+  integrity nor a git host's commit can't be pinned, and fail the plan with
+  an error naming them.
+- **Hoisting is per importer.** pnpm hoists once for the whole workspace;
+  pnpm2nix hoists each importer's own closure, so a bump only rebuilds the
+  importers that reach it. An app build that sets up several importers
+  hoists their union, which can differ from pnpm when two of them hoist one
+  alias to different versions.
 - **Reverse-dependency cascade.** Bumping a package rebuilds the cells of
   everything that transitively depends on it. Each cell is one small
   package copy and they build in parallel, but very popular leaves

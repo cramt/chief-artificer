@@ -1,0 +1,171 @@
+{
+  "cycles": [
+    [
+      "browserslist@4.23.0",
+      "update-browserslist-db@1.0.13(browserslist@4.23.0)"
+    ]
+  ],
+  "importers": {
+    ".": {
+      "closure": [
+        "browserslist@4.23.0",
+        "fsevents@2.3.3",
+        "is-number@7.0.0",
+        "to-regex-range@5.0.1",
+        "update-browserslist-db@1.0.13(browserslist@4.23.0)"
+      ],
+      "deps": {
+        "local-thing": "local-thing@link:packages/local-thing",
+        "num": "is-number@7.0.0",
+        "to-regex-range": "to-regex-range@5.0.1"
+      },
+      "devDeps": {
+        "browserslist": "browserslist@4.23.0"
+      },
+      "hoisted": {
+        "private": {
+          "fsevents": "fsevents@2.3.3",
+          "is-number": "is-number@7.0.0",
+          "update-browserslist-db": "update-browserslist-db@1.0.13(browserslist@4.23.0)"
+        },
+        "public": {}
+      },
+      "optionalDeps": {}
+    },
+    "packages/local-thing": {
+      "closure": [],
+      "deps": {},
+      "devDeps": {},
+      "hoisted": {
+        "private": {},
+        "public": {}
+      },
+      "optionalDeps": {}
+    }
+  },
+  "lockfileVersion": "9.0",
+  "packages": {
+    "browserslist@4.23.0": {
+      "fetch": {
+        "integrity": "sha512-QW8ALxyvWvwbe7rjVwZvHrz4pjHsH8MBvE11gD7AidB3cp8xbLwWbbNXqFrzOtK2RXw2wwbeGEaT1jUmzxe2VQ==",
+        "type": "tarball",
+        "url": "https://registry.npmjs.org/browserslist/-/browserslist-4.23.0.tgz"
+      },
+      "hasBin": true,
+      "name": "browserslist",
+      "version": "4.23.0"
+    },
+    "fsevents@2.3.3": {
+      "fetch": {
+        "integrity": "sha512-5xoDfX+fL7faATnagmWPpbFtwh/R77WmMMqqHGS65C3vvB0YHrgF+B1YmZ3441tMj5n63k0212XNoJwzlhffQw==",
+        "type": "tarball",
+        "url": "https://registry.npmjs.org/fsevents/-/fsevents-2.3.3.tgz"
+      },
+      "hasBin": false,
+      "name": "fsevents",
+      "version": "2.3.3"
+    },
+    "is-number@7.0.0": {
+      "fetch": {
+        "integrity": "sha512-41Cifkg6e8TylSpdtTpeLVMqvSBEVzTttHvERD741+pnZ8ANv0004MRL43QKPDlK9cGvNp6NZWZUBlbGXYxxng==",
+        "type": "tarball",
+        "url": "https://registry.npmjs.org/is-number/-/is-number-7.0.0.tgz"
+      },
+      "hasBin": false,
+      "name": "is-number",
+      "version": "7.0.0"
+    },
+    "to-regex-range@5.0.1": {
+      "fetch": {
+        "integrity": "sha512-65P7iz6X5yEr1cwcgvQxbbIw7Uk3gOy5dIdtZ4rDveLqhrdJP+Li/Hx6tyK0NEb+2GCyneCMJiGqrADCSNk8sQ==",
+        "type": "tarball",
+        "url": "https://registry.npmjs.org/to-regex-range/-/to-regex-range-5.0.1.tgz"
+      },
+      "hasBin": false,
+      "name": "to-regex-range",
+      "version": "5.0.1"
+    },
+    "update-browserslist-db@1.0.13": {
+      "fetch": {
+        "integrity": "sha512-xebP81SNcPuNpPP3uzeW1NYXxI3rxyJzF3pD6sH4jE7o/IX+WtSpwnVU+qIsDPyk0d3hmFQ7mjqc6AtV604hbg==",
+        "type": "tarball",
+        "url": "https://registry.npmjs.org/update-browserslist-db/-/update-browserslist-db-1.0.13.tgz"
+      },
+      "hasBin": true,
+      "name": "update-browserslist-db",
+      "version": "1.0.13"
+    }
+  },
+  "patchedDependencies": {
+    "is-number@7.0.0": {
+      "hash": "0ade1ff0e0b6e7f3c5f2a0c7c1a3b2d4e5f60718293a4b5c6d7e8f9012345678",
+      "path": "patches/is-number.patch"
+    },
+    "to-regex-range@5.0.1": {
+      "hash": "1bcd2ff0e0b6e7f3c5f2a0c7c1a3b2d4e5f60718293a4b5c6d7e8f9012345678",
+      "path": "patches/to-regex-range.patch"
+    }
+  },
+  "skipped": [],
+  "snapshots": {
+    "browserslist@4.23.0": {
+      "allowBuild": false,
+      "deps": {
+        "fsevents": "fsevents@2.3.3",
+        "update-browserslist-db": "update-browserslist-db@1.0.13(browserslist@4.23.0)"
+      },
+      "dirName": "browserslist@4.23.0",
+      "name": "browserslist",
+      "optional": false,
+      "package": "browserslist@4.23.0",
+      "version": "4.23.0",
+      "workspace": false
+    },
+    "fsevents@2.3.3": {
+      "allowBuild": false,
+      "deps": {},
+      "dirName": "fsevents@2.3.3",
+      "name": "fsevents",
+      "optional": true,
+      "package": "fsevents@2.3.3",
+      "version": "2.3.3",
+      "workspace": false
+    },
+    "is-number@7.0.0": {
+      "allowBuild": true,
+      "deps": {},
+      "dirName": "is-number@7.0.0",
+      "name": "is-number",
+      "optional": false,
+      "package": "is-number@7.0.0",
+      "version": "7.0.0",
+      "workspace": false
+    },
+    "to-regex-range@5.0.1": {
+      "allowBuild": false,
+      "deps": {
+        "is-number": "is-number@7.0.0",
+        "num": "is-number@7.0.0"
+      },
+      "dirName": "to-regex-range@5.0.1",
+      "name": "to-regex-range",
+      "optional": false,
+      "package": "to-regex-range@5.0.1",
+      "version": "5.0.1",
+      "workspace": false
+    },
+    "update-browserslist-db@1.0.13(browserslist@4.23.0)": {
+      "allowBuild": false,
+      "deps": {
+        "browserslist": "browserslist@4.23.0"
+      },
+      "dirName": "update-browserslist-db@1.0.13_browserslist@4.23.0",
+      "name": "update-browserslist-db",
+      "optional": false,
+      "package": "update-browserslist-db@1.0.13",
+      "version": "1.0.13",
+      "workspace": false
+    }
+  },
+  "workspacePackages": []
+}

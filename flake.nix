@@ -50,6 +50,27 @@
             -o $out/p2n.wasm target/wasm32-unknown-unknown/release/p2n_wasm.wasm
         '';
       };
+      # tests/wasm/<case>/: a lockfile (+ optional pnpm-workspace.yaml and
+      # extra.nix) and the plan pnpm2nix must produce for it. The plan is
+      # computed at eval time by builtins.wasm, so the comparison happens
+      # while the check is evaluated; the derivation only reports it.
+      goldenChecks = let
+        dir = ./tests/wasm;
+        cases = builtins.attrNames (pkgs.lib.filterAttrs (_: t: t == "directory") (builtins.readDir dir));
+        check = name: let
+          case = dir + "/${name}";
+          opt = f: if builtins.pathExists (case + "/${f}") then case + "/${f}" else null;
+          extra = if opt "extra.nix" == null then {} else import (case + "/extra.nix");
+          actual = builtins.toFile "actual.json" (builtins.toJSON (lib.lockfile (case + "/pnpm-lock.yaml") (opt "pnpm-workspace.yaml") extra));
+        in pkgs.runCommand "golden-${name}" { nativeBuildInputs = [ pkgs.jq ]; } ''
+          if ! diff -u <(jq -S . ${case + "/expected.json"}) <(jq -S . ${actual}); then
+            echo "tests/wasm/${name}: plan differs from expected.json"
+            echo "accept with: jq -S . ${actual} > tests/wasm/${name}/expected.json"
+            exit 1
+          fi
+          touch $out
+        '';
+      in pkgs.lib.genAttrs (map (n: "golden-${n}") cases) (n: check (pkgs.lib.removePrefix "golden-" n));
     in {
       lib = lib;
 
@@ -59,12 +80,7 @@
             ${./lib/split-irreversible-deletes.awk} ${./tests/split-irreversible-deletes}
           touch $out
         '';
-        patched-dependencies = pkgs.runCommand "patched-dependencies" {
-          nativeBuildInputs = [ (pkgs.python3.withPackages (ps: [ ps.pyyaml ])) ];
-        } ''
-          python3 ${./tests/patched-dependencies/test_resolve.py} ${./lib/parser.py}
-          touch $out
-        '';
+      } // goldenChecks // {
         # lib/p2n.wasm is committed (building it at eval time would be IFD),
         # so it must stay byte-identical to a fresh build of wasm/.
         p2n-wasm-up-to-date = pkgs.runCommand "p2n-wasm-up-to-date" {} ''

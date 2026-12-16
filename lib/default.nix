@@ -12,7 +12,7 @@ in {
 
   # Lower-level handles for non-workspace use or debugging. Each takes the
   # output of the previous stage and produces its layer:
-  #   lockfile: pnpmLockYaml → workspaceYamlPath → parsed
+  #   lockfile: pnpmLockYaml → workspaceYamlPath → extra → parsed
   #   fetch:    parsed → fetched
   #   extract:  parsed → fetched → workspaceSrc → extracted
   #   farm:     parsed → extracted → { cells, compose, composeFor, ... }

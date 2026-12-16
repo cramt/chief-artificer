@@ -53,19 +53,63 @@
 # changed) and the compose layer. Each cell rebuild copies one package.
 # Unaffected cells are cached forever.
 #
-# Platform filtering is handled upstream (workspace.nix); everything arriving
-# here is already host-compatible. Filtering can drop members from a cycle
-# cell — harmless, since removing nodes never introduces new cycles.
+# Everything arriving here is already planned by pnpm (lib/lockfile.nix):
+# snapshots the platform skips are gone, `dirName` is pnpm's own virtual
+# store directory name, and each importer carries its closure and its
+# hoisted aliases.
 {
   lib,
   runCommand,
+  runCommandCC,
   callPackage,
+  jq,
+  nodejs,
+  python3,
 }:
 parsed:
 extracted:
 let
   inherit (lib) filterAttrs concatStringsSep mapAttrsToList optionalString hasPrefix;
-  inherit ((callPackage ./encode.nix {})) encodeKey;
+  populateBinForPkg = callPackage ./bin-links.nix {};
+
+  # Dependency build scripts, for snapshots pnpm's build policy allows
+  # (`allowBuilds` in pnpm-workspace.yaml, decided in lib/lockfile.nix).
+  # Whether the package has any is only known now that it's fetched, the
+  # same as for pnpm. Runs what pnpm runs for a dependency: preinstall,
+  # install, postinstall, or `node-gyp rebuild` for a binding.gyp without
+  # an install script. A failing script fails the cell unless the
+  # dependency is optional, where pnpm only warns.
+  #
+  # Scripts run in the sandbox, so any that downloads (a prebuilt binary,
+  # a browser) fails here; deny those in allowBuilds, as pnpm users do for
+  # puppeteer.
+  buildLines = snap: pkgDir: ''
+    chmod -R u+w "${pkgDir}"
+    (
+      cd "${pkgDir}"
+      export HOME="$TMPDIR" INIT_CWD="$PWD" npm_config_nodedir="${nodejs}"
+      export npm_package_name='${snap.name}' npm_package_version='${snap.version}'
+      export PATH="$PWD/node_modules/.bin:$TMPDIR/p2n-gyp:$PATH"
+      mkdir -p "$TMPDIR/p2n-gyp"
+      ln -sf "${nodejs}/lib/node_modules/npm/node_modules/node-gyp/bin/node-gyp.js" "$TMPDIR/p2n-gyp/node-gyp"
+      script() { ${jq}/bin/jq -r --arg e "$1" '.scripts[$e] // empty' package.json; }
+      install_script=$(script install)
+      if [ -z "$install_script" ] && [ -z "$(script preinstall)" ] && [ -f binding.gyp ]; then
+        install_script="node-gyp rebuild"
+      fi
+      for event in preinstall install postinstall; do
+        if [ "$event" = install ]; then body=$install_script; else body=$(script "$event"); fi
+        [ -n "$body" ] || continue
+        echo "pnpm2nix: ${snap.name}@${snap.version} $event: $body"
+        export npm_lifecycle_event="$event"
+        if ! sh -c "$body"; then
+          ${if snap.optional
+            then ''echo "pnpm2nix: optional ${snap.name} failed its $event script, as pnpm would warn"''
+            else ''echo "pnpm2nix: ${snap.name}@${snap.version} failed its $event script" >&2; exit 1''}
+        fi
+      done
+    )
+  '';
 
   nonWorkspaceSnapshots =
     filterAttrs (_: snap: !(snap.workspace or false)) parsed.snapshots;
@@ -92,9 +136,11 @@ let
       ("pnpm-cell-${firstSnap.name}-${firstSnap.version}"
         + optionalString isCycle "-cycle${toString (builtins.length memberKeys)}");
 
+    builds = builtins.any (k: nonWorkspaceSnapshots.${k}.allowBuild or false) memberKeys;
+
     memberBlock = key: let
       snap = nonWorkspaceSnapshots.${key};
-      enc = encodeKey key;
+      enc = snap.dirName;
       drv = extracted.${snap.package}
         or (throw "pnpm2nix: snapshot references unknown package '${snap.package}' (missing integrity?)");
 
@@ -106,7 +152,7 @@ let
       depLinks = concatStringsSep "\n" (mapAttrsToList (depName: depKey: let
         # For aliases the dep name differs from the target's package name.
         targetName = nonWorkspaceSnapshots.${depKey}.name;
-        encDep = encodeKey depKey;
+        encDep = nonWorkspaceSnapshots.${depKey}.dirName;
         # Scoped dep symlinks sit one directory deeper, so they need an
         # extra `..` to escape back to the cell root.
         relPrefix = if hasPrefix "@" depName then "../../../" else "../../";
@@ -118,71 +164,67 @@ let
         mkdir -p "$out/${enc}/node_modules/$(dirname '${depName}')"
         ln -s "${target}" "$out/${enc}/node_modules/${depName}"
       '') resolvedDeps);
+      pkgDir = "$out/${enc}/node_modules/${snap.name}";
+      # pnpm puts the bins of a package's dependencies on PATH for its
+      # scripts, from <pkg>/node_modules/.bin.
+      depBinLines = concatStringsSep "\n" (mapAttrsToList (depName: _: ''
+        populate_bin_for_pkg "$out/${enc}/node_modules/${depName}" "${pkgDir}/node_modules/.bin"
+      '') resolvedDeps);
     in ''
       mkdir -p "$out/${enc}/node_modules/$(dirname '${snap.name}')"
       cp --reflink=auto -a "${drv}" "$out/${enc}/node_modules/${snap.name}"
       ${depLinks}
+    '' + optionalString (snap.allowBuild or false) ''
+      ${populateBinForPkg}
+      ${depBinLines}
+      ${buildLines snap pkgDir}
     '';
   in
-    runCommand cellName {
+    # Only cells that build get a toolchain (a C compiler for node-gyp,
+    # node, python), so every other cell's derivation stays unchanged.
+    (if builds then runCommandCC else runCommand) cellName ({
       passthru = { snapshotKeys = memberKeys; };
-    } (concatStringsSep "\n" (map memberBlock memberKeys) + ''
+    } // lib.optionalAttrs builds {
+      nativeBuildInputs = [ nodejs python3 ];
+    }) (concatStringsSep "\n" (map memberBlock memberKeys) + ''
 
       # Hoist fallback (see header comment). Deliberately dangling: resolves
       # only inside an app build sandbox that materializes /build/.p2n-hoist.
       ln -s /build/.p2n-hoist "$out/node_modules"
     '');
 
-  # Transitive snapshot closure of a set of root snapshot keys. Used to build
-  # per-importer compose layers containing only what that importer can reach.
-  closureFor = rootKeys: map (x: x.key) (builtins.genericClosure {
-    startSet = map (k: { key = k; })
-      (builtins.filter (k: nonWorkspaceSnapshots ? ${k}) rootKeys);
-    operator = item: map (k: { key = k; })
-      (builtins.filter (k: nonWorkspaceSnapshots ? ${k})
-        (builtins.attrValues nonWorkspaceSnapshots.${item.key}.deps));
-  });
-
-  # A compose layer: `.pnpm/<enc>` symlinks into cells + the hoisted
-  # `.pnpm/node_modules/` layer (pnpm's default hoistPattern ['*'] — one
-  # symlink per unique package name, needed by TypeScript's ancestor-walking
-  # @types resolution and other undeclared-dependency lookups rooted at the
-  # importer).
-  mkCompose = { name ? "pnpm-farm", snapshotKeys }: let
+  # A compose layer: `.pnpm/<dir>` symlinks into cells + the hoisted
+  # `.pnpm/node_modules/` layer, `hoisted` mapping alias → snapshot key as
+  # pnpm's hoist pass chose them (needed by TypeScript's ancestor-walking
+  # @types resolution and other undeclared-dependency lookups).
+  mkCompose = { name ? "pnpm-farm", snapshotKeys, hoisted }: let
     keys = builtins.filter (k: nonWorkspaceSnapshots ? ${k}) snapshotKeys;
+    dirOf = key: nonWorkspaceSnapshots.${key}.dirName;
 
-    snapLines = concatStringsSep "\n" (map (key: let
-      enc = encodeKey key;
-    in ''
-      ln -s "${cells.${cellIdOf key}}/${enc}" "$out/.pnpm/${enc}"
+    snapLines = concatStringsSep "\n" (map (key: ''
+      ln -s "${cells.${cellIdOf key}}/${dirOf key}" "$out/.pnpm/${dirOf key}"
     '') keys);
 
-    # One representative snapshot per package name; last-write-wins is fine.
-    nameToSnapshot = builtins.foldl' (acc: key:
-      acc // { ${nonWorkspaceSnapshots.${key}.name} = key; }) {} keys;
-
     # Hoist links are ABSOLUTE store paths, not pnpm-style relative siblings
-    # (../../<enc>/node_modules/<pkg>). The hoist dir is reached through each
+    # (../../<dir>/node_modules/<pkg>). The hoist dir is reached through each
     # cell's dangling `node_modules → /build/.p2n-hoist` fallback, so a
     # relative target's meaning depends on which path the consumer resolved
     # the link through: Node fully realpath()s every hop and lands here, but
     # readlink-and-join resolvers (@vercel/nft tracing nitro externals) join
     # `../../` against the *consuming cell's* root and fabricate
-    # <consumer-cell>/<enc>/… paths that don't exist. Absolute targets are
+    # <consumer-cell>/<dir>/… paths that don't exist. Absolute targets are
     # unambiguous for both, and add no closure: every hoisted cell is already
     # referenced by snapLines above.
-    hoistLines = concatStringsSep "\n" (mapAttrsToList (pkgName: snapKey: let
-      enc = encodeKey snapKey;
-    in ''
-      mkdir -p "$out/.pnpm/node_modules/$(dirname '${pkgName}')"
-      ln -s "${cells.${cellIdOf snapKey}}/${enc}/node_modules/${pkgName}" \
-            "$out/.pnpm/node_modules/${pkgName}"
-    '') nameToSnapshot);
+    hoistLines = concatStringsSep "\n" (mapAttrsToList (alias: snapKey: ''
+      mkdir -p "$out/.pnpm/node_modules/$(dirname '${alias}')"
+      ln -s "${cells.${cellIdOf snapKey}}/${dirOf snapKey}/node_modules/${nonWorkspaceSnapshots.${snapKey}.name}" \
+            "$out/.pnpm/node_modules/${alias}"
+    '') (filterAttrs (_: k: nonWorkspaceSnapshots ? ${k}) hoisted));
   in
     runCommand name {
       passthru = {
         snapshotCount = builtins.length keys;
-        hoistedCount = builtins.length (builtins.attrNames nameToSnapshot);
+        hoistedCount = builtins.length (builtins.attrNames hoisted);
       };
     } ''
       mkdir -p "$out/.pnpm/node_modules"
@@ -190,19 +232,35 @@ let
       ${hoistLines}
     '';
 
-  # Full compose over every snapshot — the classic "the farm" output,
-  # exposed as `pnpmStore`. Importers use pruned per-closure composes
-  # instead, so an app only rebuilds when its own dependency closure changes.
+  importerPlan = id: parsed.importers.${id}
+    or (throw "pnpm2nix: no importer '${id}' in the lockfile");
+
+  # The compose for a set of importers: the union of their closures, and of
+  # their hoisted aliases with the earlier importer winning a conflict.
+  # pnpm would hoist the set in one pass; per-importer plans keep every
+  # importer's compose independent of the others, so this only differs when
+  # two importers hoist one alias to different versions.
+  composeFor = name: importerIds: mkCompose {
+    inherit name;
+    # Deduplicated through an attrset: lib.unique is quadratic, and an app's
+    # importers' closures add up to thousands of keys.
+    snapshotKeys = builtins.attrNames (builtins.listToAttrs (map (key: {
+      name = key;
+      value = null;
+    }) (lib.concatMap (id: (importerPlan id).closure) importerIds)));
+    hoisted = builtins.foldl' (acc: id: (importerPlan id).hoisted.private // acc) {} importerIds;
+  };
+
+  # Full compose over every snapshot, exposed as `pnpmStore`, hoisting what
+  # the workspace root does. Importers use their own pruned composes, so an
+  # app only rebuilds when its own dependency closure changes.
   compose = mkCompose {
     name = "pnpm-farm";
     snapshotKeys = builtins.attrNames nonWorkspaceSnapshots;
+    hoisted = (parsed.importers."." or {hoisted.private = {};}).hoisted.private;
   };
 in {
-  inherit cells cellIdOf closureFor mkCompose compose;
-  composeFor = name: rootKeys: mkCompose {
-    inherit name;
-    snapshotKeys = closureFor rootKeys;
-  };
+  inherit cells cellIdOf mkCompose compose composeFor;
   passthru = {
     cellCount = builtins.length (builtins.attrNames cellMembers);
     cycleCount = builtins.length (parsed.cycles or []);

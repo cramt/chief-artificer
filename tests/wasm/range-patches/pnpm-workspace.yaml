@@ -1,0 +1,11 @@
+packages:
+  - packages/*
+patchedDependencies:
+  is-number@^7.0.0: patches/is-number.patch
+  to-regex-range@*: patches/to-regex-range.patch
+# is-number is approved; to-regex-range has the placeholder
+# `pnpm approve-builds` writes for an undecided package, which pnpm reads as
+# no rule, so it must not build.
+allowBuilds:
+  is-number: true
+  to-regex-range: set this to true or false

@@ -131,6 +131,12 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "175812e0be2bccb6abe50bb8d566126198344f707e304f45c648fd8f2cc0365e"
 
 [[package]]
+name = "bytes"
+version = "1.12.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "776dfebd015e2d8732c684a2c71003674ccb49457b539b9e82151ba38e96dd7c"
+
+[[package]]
 name = "cap-primitives"
 version = "4.0.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -946,6 +952,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "mio"
+version = "1.2.6"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "2cdc282e00476816b4c0672d24e3cbf09caf9fef4916d8910fd9ffcefaebdc0b"
+dependencies = [
+ "libc",
+ "wasi",
+ "windows-sys 0.61.2",
+]
+
+[[package]]
 name = "multiversion_no_op"
 version = "1.0.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -959,12 +976,12 @@ source = "git+https://github.com/DeterminateSystems/nix-wasm-rust?rev=7fd8f02a9d
 [[package]]
 name = "node-semver"
 version = "2.2.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "3b1a233ea5dc37d2cfba31cfc87a5a56cc2a9c04e3672c15d179ca118dae40a7"
+source = "git+https://github.com/pnpm/node-semver-rs?rev=35c62d50b64e4a945d578c0b1687f0f5dc8dd209#35c62d50b64e4a945d578c0b1687f0f5dc8dd209"
 dependencies = [
  "bytecount",
  "miette 7.6.0",
  "nom",
+ "regress",
  "serde",
  "thiserror 1.0.69",
 ]
@@ -1038,12 +1055,22 @@ checksum = "87951d615e539b79093477ecd12fd25e8870d41a7f842dfb76bbda747f971117"
 name = "p2n-wasm"
 version = "0.1.0"
 dependencies = [
+ "indexmap",
  "nix-wasm-rust",
+ "pnpm-build-policy",
+ "pnpm-catalogs-types",
+ "pnpm-config-parse-overrides",
+ "pnpm-hoist",
  "pnpm-lockfile",
+ "pnpm-matcher",
+ "pnpm-package-is-installable",
+ "pnpm-package-manifest",
  "pnpm-patching-config",
  "pnpm-strongly-connected-components",
+ "pnpm-versions-overrider",
  "serde",
  "serde-saphyr",
+ "serde_json",
 ]
 
 [[package]]
@@ -1130,14 +1157,48 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "c1be1ec9e59f0360aefe84efa6f699198b685ab0d5718081e9f72aa2344289e2"
 
 [[package]]
+name = "pnpm-build-policy"
+version = "0.0.1"
+source = "git+https://github.com/cramt/pnpm?rev=e7bb3f48327a2cdc0e4f38b3961e2586c4583df4#e7bb3f48327a2cdc0e4f38b3961e2586c4583df4"
+dependencies = [
+ "node-semver",
+ "pnpm-deps-path",
+ "pnpm-lockfile",
+ "pnpm-package-name",
+ "pnpm-text-sanitize",
+ "pnpm-tool-protocol",
+ "pnpm-version-policy",
+]
+
+[[package]]
+name = "pnpm-catalogs-protocol-parser"
+version = "0.0.1"
+source = "git+https://github.com/cramt/pnpm?rev=e7bb3f48327a2cdc0e4f38b3961e2586c4583df4#e7bb3f48327a2cdc0e4f38b3961e2586c4583df4"
+dependencies = [
+ "pnpm-catalogs-types",
+]
+
+[[package]]
+name = "pnpm-catalogs-resolver"
+version = "0.0.1"
+source = "git+https://github.com/cramt/pnpm?rev=e7bb3f48327a2cdc0e4f38b3961e2586c4583df4#e7bb3f48327a2cdc0e4f38b3961e2586c4583df4"
+dependencies = [
+ "derive_more",
+ "miette 7.6.0",
+ "pnpm-catalogs-protocol-parser",
+ "pnpm-catalogs-types",
+ "pnpm-local-spec",
+]
+
+[[package]]
 name = "pnpm-catalogs-types"
 version = "0.0.1"
-source = "git+https://github.com/cramt/pnpm?rev=77ac56deedb44d0b5c6080a10d650b807b701dab#77ac56deedb44d0b5c6080a10d650b807b701dab"
+source = "git+https://github.com/cramt/pnpm?rev=e7bb3f48327a2cdc0e4f38b3961e2586c4583df4#e7bb3f48327a2cdc0e4f38b3961e2586c4583df4"
 
 [[package]]
 name = "pnpm-checkable-integrity"
 version = "0.0.1"
-source = "git+https://github.com/cramt/pnpm?rev=77ac56deedb44d0b5c6080a10d650b807b701dab#77ac56deedb44d0b5c6080a10d650b807b701dab"
+source = "git+https://github.com/cramt/pnpm?rev=e7bb3f48327a2cdc0e4f38b3961e2586c4583df4#e7bb3f48327a2cdc0e4f38b3961e2586c4583df4"
 dependencies = [
  "creusot-std",
  "pnpm-creusot-models",
@@ -1145,9 +1206,23 @@ dependencies = [
 ]
 
 [[package]]
+name = "pnpm-config-parse-overrides"
+version = "0.0.1"
+source = "git+https://github.com/cramt/pnpm?rev=e7bb3f48327a2cdc0e4f38b3961e2586c4583df4#e7bb3f48327a2cdc0e4f38b3961e2586c4583df4"
+dependencies = [
+ "derive_more",
+ "miette 7.6.0",
+ "node-semver",
+ "pnpm-catalogs-resolver",
+ "pnpm-catalogs-types",
+ "pnpm-matcher",
+ "pnpm-resolving-parse-wanted-dependency",
+]
+
+[[package]]
 name = "pnpm-creusot-models"
 version = "0.0.1"
-source = "git+https://github.com/cramt/pnpm?rev=77ac56deedb44d0b5c6080a10d650b807b701dab#77ac56deedb44d0b5c6080a10d650b807b701dab"
+source = "git+https://github.com/cramt/pnpm?rev=e7bb3f48327a2cdc0e4f38b3961e2586c4583df4#e7bb3f48327a2cdc0e4f38b3961e2586c4583df4"
 dependencies = [
  "creusot-std",
  "httpdate",
@@ -1163,7 +1238,7 @@ dependencies = [
 [[package]]
 name = "pnpm-crypto-hash"
 version = "0.0.1"
-source = "git+https://github.com/cramt/pnpm?rev=77ac56deedb44d0b5c6080a10d650b807b701dab#77ac56deedb44d0b5c6080a10d650b807b701dab"
+source = "git+https://github.com/cramt/pnpm?rev=e7bb3f48327a2cdc0e4f38b3961e2586c4583df4#e7bb3f48327a2cdc0e4f38b3961e2586c4583df4"
 dependencies = [
  "base64 0.23.1",
  "sha2",
@@ -1173,7 +1248,7 @@ dependencies = [
 [[package]]
 name = "pnpm-deps-path"
 version = "0.0.1"
-source = "git+https://github.com/cramt/pnpm?rev=77ac56deedb44d0b5c6080a10d650b807b701dab#77ac56deedb44d0b5c6080a10d650b807b701dab"
+source = "git+https://github.com/cramt/pnpm?rev=e7bb3f48327a2cdc0e4f38b3961e2586c4583df4#e7bb3f48327a2cdc0e4f38b3961e2586c4583df4"
 dependencies = [
  "derive_more",
  "node-semver",
@@ -1183,9 +1258,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "pnpm-detect-libc"
+version = "0.0.1"
+source = "git+https://github.com/cramt/pnpm?rev=e7bb3f48327a2cdc0e4f38b3961e2586c4583df4#e7bb3f48327a2cdc0e4f38b3961e2586c4583df4"
+dependencies = [
+ "pnpm-process",
+]
+
+[[package]]
 name = "pnpm-diagnostics"
 version = "0.0.1"
-source = "git+https://github.com/cramt/pnpm?rev=77ac56deedb44d0b5c6080a10d650b807b701dab#77ac56deedb44d0b5c6080a10d650b807b701dab"
+source = "git+https://github.com/cramt/pnpm?rev=e7bb3f48327a2cdc0e4f38b3961e2586c4583df4#e7bb3f48327a2cdc0e4f38b3961e2586c4583df4"
 dependencies = [
  "miette 7.6.0",
  "tracing",
@@ -1195,7 +1278,7 @@ dependencies = [
 [[package]]
 name = "pnpm-ffi-fs"
 version = "0.0.1"
-source = "git+https://github.com/cramt/pnpm?rev=77ac56deedb44d0b5c6080a10d650b807b701dab#77ac56deedb44d0b5c6080a10d650b807b701dab"
+source = "git+https://github.com/cramt/pnpm?rev=e7bb3f48327a2cdc0e4f38b3961e2586c4583df4#e7bb3f48327a2cdc0e4f38b3961e2586c4583df4"
 dependencies = [
  "cap-primitives",
  "libc",
@@ -1206,7 +1289,7 @@ dependencies = [
 [[package]]
 name = "pnpm-ffi-process"
 version = "0.0.1"
-source = "git+https://github.com/cramt/pnpm?rev=77ac56deedb44d0b5c6080a10d650b807b701dab#77ac56deedb44d0b5c6080a10d650b807b701dab"
+source = "git+https://github.com/cramt/pnpm?rev=e7bb3f48327a2cdc0e4f38b3961e2586c4583df4#e7bb3f48327a2cdc0e4f38b3961e2586c4583df4"
 dependencies = [
  "derive_more",
  "libc",
@@ -1217,7 +1300,7 @@ dependencies = [
 [[package]]
 name = "pnpm-ffi-signal"
 version = "0.0.1"
-source = "git+https://github.com/cramt/pnpm?rev=77ac56deedb44d0b5c6080a10d650b807b701dab#77ac56deedb44d0b5c6080a10d650b807b701dab"
+source = "git+https://github.com/cramt/pnpm?rev=e7bb3f48327a2cdc0e4f38b3961e2586c4583df4#e7bb3f48327a2cdc0e4f38b3961e2586c4583df4"
 dependencies = [
  "libc",
  "windows-sys 0.101.0",
@@ -1226,7 +1309,7 @@ dependencies = [
 [[package]]
 name = "pnpm-ffi-webcontainer"
 version = "0.0.1"
-source = "git+https://github.com/cramt/pnpm?rev=77ac56deedb44d0b5c6080a10d650b807b701dab#77ac56deedb44d0b5c6080a10d650b807b701dab"
+source = "git+https://github.com/cramt/pnpm?rev=e7bb3f48327a2cdc0e4f38b3961e2586c4583df4#e7bb3f48327a2cdc0e4f38b3961e2586c4583df4"
 dependencies = [
  "futures-util",
  "libc",
@@ -1238,7 +1321,7 @@ dependencies = [
 [[package]]
 name = "pnpm-fs"
 version = "0.0.1"
-source = "git+https://github.com/cramt/pnpm?rev=77ac56deedb44d0b5c6080a10d650b807b701dab#77ac56deedb44d0b5c6080a10d650b807b701dab"
+source = "git+https://github.com/cramt/pnpm?rev=e7bb3f48327a2cdc0e4f38b3961e2586c4583df4#e7bb3f48327a2cdc0e4f38b3961e2586c4583df4"
 dependencies = [
  "cap-primitives",
  "dashmap",
@@ -1266,9 +1349,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "pnpm-hoist"
+version = "0.0.1"
+source = "git+https://github.com/cramt/pnpm?rev=e7bb3f48327a2cdc0e4f38b3961e2586c4583df4#e7bb3f48327a2cdc0e4f38b3961e2586c4583df4"
+dependencies = [
+ "indexmap",
+ "pnpm-lockfile",
+ "pnpm-matcher",
+ "pnpm-package-manifest",
+ "rayon",
+ "serde",
+]
+
+[[package]]
 name = "pnpm-local-spec"
 version = "0.0.1"
-source = "git+https://github.com/cramt/pnpm?rev=77ac56deedb44d0b5c6080a10d650b807b701dab#77ac56deedb44d0b5c6080a10d650b807b701dab"
+source = "git+https://github.com/cramt/pnpm?rev=e7bb3f48327a2cdc0e4f38b3961e2586c4583df4#e7bb3f48327a2cdc0e4f38b3961e2586c4583df4"
 dependencies = [
  "pnpm-path-lexical",
  "pnpm-pkg-name-split",
@@ -1278,7 +1374,7 @@ dependencies = [
 [[package]]
 name = "pnpm-lockfile"
 version = "0.0.1"
-source = "git+https://github.com/cramt/pnpm?rev=77ac56deedb44d0b5c6080a10d650b807b701dab#77ac56deedb44d0b5c6080a10d650b807b701dab"
+source = "git+https://github.com/cramt/pnpm?rev=e7bb3f48327a2cdc0e4f38b3961e2586c4583df4#e7bb3f48327a2cdc0e4f38b3961e2586c4583df4"
 dependencies = [
  "derive_more",
  "indexmap",
@@ -1309,9 +1405,32 @@ dependencies = [
 ]
 
 [[package]]
+name = "pnpm-matcher"
+version = "0.0.1"
+source = "git+https://github.com/cramt/pnpm?rev=e7bb3f48327a2cdc0e4f38b3961e2586c4583df4#e7bb3f48327a2cdc0e4f38b3961e2586c4583df4"
+dependencies = [
+ "pnpm-star-glob",
+ "regex",
+]
+
+[[package]]
+name = "pnpm-package-is-installable"
+version = "0.0.1"
+source = "git+https://github.com/cramt/pnpm?rev=e7bb3f48327a2cdc0e4f38b3961e2586c4583df4#e7bb3f48327a2cdc0e4f38b3961e2586c4583df4"
+dependencies = [
+ "derive_more",
+ "miette 7.6.0",
+ "node-semver",
+ "pnpm-detect-libc",
+ "pnpm-platform-tags",
+ "pnpm-semver-include-prerelease",
+ "serde",
+]
+
+[[package]]
 name = "pnpm-package-manifest"
 version = "0.0.1"
-source = "git+https://github.com/cramt/pnpm?rev=77ac56deedb44d0b5c6080a10d650b807b701dab#77ac56deedb44d0b5c6080a10d650b807b701dab"
+source = "git+https://github.com/cramt/pnpm?rev=e7bb3f48327a2cdc0e4f38b3961e2586c4583df4#e7bb3f48327a2cdc0e4f38b3961e2586c4583df4"
 dependencies = [
  "derive_more",
  "json5",
@@ -1333,7 +1452,7 @@ dependencies = [
 [[package]]
 name = "pnpm-package-name"
 version = "0.0.1"
-source = "git+https://github.com/cramt/pnpm?rev=77ac56deedb44d0b5c6080a10d650b807b701dab#77ac56deedb44d0b5c6080a10d650b807b701dab"
+source = "git+https://github.com/cramt/pnpm?rev=e7bb3f48327a2cdc0e4f38b3961e2586c4583df4#e7bb3f48327a2cdc0e4f38b3961e2586c4583df4"
 dependencies = [
  "derive_more",
  "node-semver",
@@ -1344,7 +1463,7 @@ dependencies = [
 [[package]]
 name = "pnpm-patching-config"
 version = "0.0.1"
-source = "git+https://github.com/cramt/pnpm?rev=77ac56deedb44d0b5c6080a10d650b807b701dab#77ac56deedb44d0b5c6080a10d650b807b701dab"
+source = "git+https://github.com/cramt/pnpm?rev=e7bb3f48327a2cdc0e4f38b3961e2586c4583df4#e7bb3f48327a2cdc0e4f38b3961e2586c4583df4"
 dependencies = [
  "derive_more",
  "indexmap",
@@ -1359,16 +1478,24 @@ dependencies = [
 [[package]]
 name = "pnpm-path-lexical"
 version = "0.0.1"
-source = "git+https://github.com/cramt/pnpm?rev=77ac56deedb44d0b5c6080a10d650b807b701dab#77ac56deedb44d0b5c6080a10d650b807b701dab"
+source = "git+https://github.com/cramt/pnpm?rev=e7bb3f48327a2cdc0e4f38b3961e2586c4583df4#e7bb3f48327a2cdc0e4f38b3961e2586c4583df4"
 dependencies = [
  "dunce",
  "pathdiff",
 ]
 
 [[package]]
+name = "pnpm-peer-range"
+version = "0.0.1"
+source = "git+https://github.com/cramt/pnpm?rev=e7bb3f48327a2cdc0e4f38b3961e2586c4583df4#e7bb3f48327a2cdc0e4f38b3961e2586c4583df4"
+dependencies = [
+ "pnpm-semver-include-prerelease",
+]
+
+[[package]]
 name = "pnpm-pkg-name-split"
 version = "0.0.1"
-source = "git+https://github.com/cramt/pnpm?rev=77ac56deedb44d0b5c6080a10d650b807b701dab#77ac56deedb44d0b5c6080a10d650b807b701dab"
+source = "git+https://github.com/cramt/pnpm?rev=e7bb3f48327a2cdc0e4f38b3961e2586c4583df4#e7bb3f48327a2cdc0e4f38b3961e2586c4583df4"
 dependencies = [
  "creusot-std",
  "pnpm-creusot-models",
@@ -1376,9 +1503,30 @@ dependencies = [
 ]
 
 [[package]]
+name = "pnpm-platform-tags"
+version = "0.0.1"
+source = "git+https://github.com/cramt/pnpm?rev=e7bb3f48327a2cdc0e4f38b3961e2586c4583df4#e7bb3f48327a2cdc0e4f38b3961e2586c4583df4"
+dependencies = [
+ "derive_more",
+ "serde",
+]
+
+[[package]]
+name = "pnpm-process"
+version = "0.0.1"
+source = "git+https://github.com/cramt/pnpm?rev=e7bb3f48327a2cdc0e4f38b3961e2586c4583df4#e7bb3f48327a2cdc0e4f38b3961e2586c4583df4"
+dependencies = [
+ "pnpm-ffi-process",
+ "pnpm-wasm-host",
+ "serde",
+ "serde_json",
+ "tokio",
+]
+
+[[package]]
 name = "pnpm-relative-path"
 version = "0.0.1"
-source = "git+https://github.com/cramt/pnpm?rev=77ac56deedb44d0b5c6080a10d650b807b701dab#77ac56deedb44d0b5c6080a10d650b807b701dab"
+source = "git+https://github.com/cramt/pnpm?rev=e7bb3f48327a2cdc0e4f38b3961e2586c4583df4#e7bb3f48327a2cdc0e4f38b3961e2586c4583df4"
 dependencies = [
  "creusot-std",
  "pnpm-creusot-models",
@@ -1388,7 +1536,7 @@ dependencies = [
 [[package]]
 name = "pnpm-resolving-parse-wanted-dependency"
 version = "0.0.1"
-source = "git+https://github.com/cramt/pnpm?rev=77ac56deedb44d0b5c6080a10d650b807b701dab#77ac56deedb44d0b5c6080a10d650b807b701dab"
+source = "git+https://github.com/cramt/pnpm?rev=e7bb3f48327a2cdc0e4f38b3961e2586c4583df4#e7bb3f48327a2cdc0e4f38b3961e2586c4583df4"
 dependencies = [
  "pnpm-package-name",
  "pnpm-pkg-name-split",
@@ -1397,7 +1545,7 @@ dependencies = [
 [[package]]
 name = "pnpm-semver-include-prerelease"
 version = "0.0.1"
-source = "git+https://github.com/cramt/pnpm?rev=77ac56deedb44d0b5c6080a10d650b807b701dab#77ac56deedb44d0b5c6080a10d650b807b701dab"
+source = "git+https://github.com/cramt/pnpm?rev=e7bb3f48327a2cdc0e4f38b3961e2586c4583df4#e7bb3f48327a2cdc0e4f38b3961e2586c4583df4"
 dependencies = [
  "node-semver",
 ]
@@ -1405,29 +1553,73 @@ dependencies = [
 [[package]]
 name = "pnpm-signal-registry"
 version = "0.0.1"
-source = "git+https://github.com/cramt/pnpm?rev=77ac56deedb44d0b5c6080a10d650b807b701dab#77ac56deedb44d0b5c6080a10d650b807b701dab"
+source = "git+https://github.com/cramt/pnpm?rev=e7bb3f48327a2cdc0e4f38b3961e2586c4583df4#e7bb3f48327a2cdc0e4f38b3961e2586c4583df4"
 
 [[package]]
-name = "pnpm-strongly-connected-components"
+name = "pnpm-star-glob"
 version = "0.0.1"
-source = "git+https://github.com/cramt/pnpm?rev=77ac56deedb44d0b5c6080a10d650b807b701dab#77ac56deedb44d0b5c6080a10d650b807b701dab"
+source = "git+https://github.com/cramt/pnpm?rev=e7bb3f48327a2cdc0e4f38b3961e2586c4583df4#e7bb3f48327a2cdc0e4f38b3961e2586c4583df4"
 dependencies = [
  "creusot-std",
  "pnpm-creusot-models",
 ]
 
 [[package]]
+name = "pnpm-strongly-connected-components"
+version = "0.0.1"
+source = "git+https://github.com/cramt/pnpm?rev=e7bb3f48327a2cdc0e4f38b3961e2586c4583df4#e7bb3f48327a2cdc0e4f38b3961e2586c4583df4"
+dependencies = [
+ "creusot-std",
+ "pnpm-creusot-models",
+]
+
+[[package]]
+name = "pnpm-text-sanitize"
+version = "0.0.1"
+source = "git+https://github.com/cramt/pnpm?rev=e7bb3f48327a2cdc0e4f38b3961e2586c4583df4#e7bb3f48327a2cdc0e4f38b3961e2586c4583df4"
+
+[[package]]
 name = "pnpm-tool-protocol"
 version = "0.0.1"
-source = "git+https://github.com/cramt/pnpm?rev=77ac56deedb44d0b5c6080a10d650b807b701dab#77ac56deedb44d0b5c6080a10d650b807b701dab"
+source = "git+https://github.com/cramt/pnpm?rev=e7bb3f48327a2cdc0e4f38b3961e2586c4583df4#e7bb3f48327a2cdc0e4f38b3961e2586c4583df4"
 dependencies = [
  "semver",
 ]
 
 [[package]]
+name = "pnpm-version-policy"
+version = "0.0.1"
+source = "git+https://github.com/cramt/pnpm?rev=e7bb3f48327a2cdc0e4f38b3961e2586c4583df4#e7bb3f48327a2cdc0e4f38b3961e2586c4583df4"
+dependencies = [
+ "derive_more",
+ "indexmap",
+ "miette 7.6.0",
+ "node-semver",
+ "pnpm-matcher",
+ "pnpm-pkg-name-split",
+]
+
+[[package]]
+name = "pnpm-versions-overrider"
+version = "0.0.1"
+source = "git+https://github.com/cramt/pnpm?rev=e7bb3f48327a2cdc0e4f38b3961e2586c4583df4#e7bb3f48327a2cdc0e4f38b3961e2586c4583df4"
+dependencies = [
+ "node-semver",
+ "pnpm-catalogs-resolver",
+ "pnpm-catalogs-types",
+ "pnpm-config-parse-overrides",
+ "pnpm-local-spec",
+ "pnpm-matcher",
+ "pnpm-package-manifest",
+ "pnpm-peer-range",
+ "pnpm-semver-include-prerelease",
+ "serde_json",
+]
+
+[[package]]
 name = "pnpm-wasm-host"
 version = "0.0.1"
-source = "git+https://github.com/cramt/pnpm?rev=77ac56deedb44d0b5c6080a10d650b807b701dab#77ac56deedb44d0b5c6080a10d650b807b701dab"
+source = "git+https://github.com/cramt/pnpm?rev=e7bb3f48327a2cdc0e4f38b3961e2586c4583df4#e7bb3f48327a2cdc0e4f38b3961e2586c4583df4"
 dependencies = [
  "pnpm-ffi-webcontainer",
  "serde_json",
@@ -1436,12 +1628,12 @@ dependencies = [
 [[package]]
 name = "pnpm-webcontainer-sys"
 version = "0.0.1"
-source = "git+https://github.com/cramt/pnpm?rev=77ac56deedb44d0b5c6080a10d650b807b701dab#77ac56deedb44d0b5c6080a10d650b807b701dab"
+source = "git+https://github.com/cramt/pnpm?rev=e7bb3f48327a2cdc0e4f38b3961e2586c4583df4#e7bb3f48327a2cdc0e4f38b3961e2586c4583df4"
 
 [[package]]
 name = "pnpm-workspace-spec"
 version = "0.0.1"
-source = "git+https://github.com/cramt/pnpm?rev=77ac56deedb44d0b5c6080a10d650b807b701dab#77ac56deedb44d0b5c6080a10d650b807b701dab"
+source = "git+https://github.com/cramt/pnpm?rev=e7bb3f48327a2cdc0e4f38b3961e2586c4583df4#e7bb3f48327a2cdc0e4f38b3961e2586c4583df4"
 dependencies = [
  "pnpm-pkg-name-split",
 ]
@@ -1449,7 +1641,7 @@ dependencies = [
 [[package]]
 name = "pnpm-yaml-document-sync"
 version = "0.0.1"
-source = "git+https://github.com/cramt/pnpm?rev=77ac56deedb44d0b5c6080a10d650b807b701dab#77ac56deedb44d0b5c6080a10d650b807b701dab"
+source = "git+https://github.com/cramt/pnpm?rev=e7bb3f48327a2cdc0e4f38b3961e2586c4583df4#e7bb3f48327a2cdc0e4f38b3961e2586c4583df4"
 dependencies = [
  "serde-saphyr",
  "serde_json",
@@ -1577,6 +1769,15 @@ name = "regex-syntax"
 version = "0.8.12"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "d902046e6a28a1e4c3cab97258a0ce11e994903f01c2d97a9447a0b3df85f4f6"
+
+[[package]]
+name = "regress"
+version = "0.12.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "32eef8b209c3c1c15dbad02c1f30f9539f00dc7253e0cbcdaae442a50a09d7c1"
+dependencies = [
+ "memchr",
+]
 
 [[package]]
 name = "rustc-demangle"
@@ -1771,6 +1972,16 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "f8fadd59c855ef2080decdef8ff161eb6661b86933c9d82e5ba29dc602a55aba"
 
 [[package]]
+name = "signal-hook-registry"
+version = "1.4.9"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "e8688983a5d291cd2220e0f2823aa7b29a2c221ae7066b5815408ea3a3808a34"
+dependencies = [
+ "errno",
+ "libc",
+]
+
+[[package]]
 name = "simdutf8"
 version = "0.1.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1787,6 +1998,16 @@ name = "smallvec"
 version = "1.16.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "3244542535d5de959d90ec55d1b5ff0fd2bb7b1310223907d5f11932847f7b59"
+
+[[package]]
+name = "socket2"
+version = "0.6.7"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "6c82ecb6d3ec0fdcb95f7888314ae961077031c05fb6977ed0f27dab5433f17b"
+dependencies = [
+ "libc",
+ "windows-sys 0.61.2",
+]
 
 [[package]]
 name = "split-first-char"
@@ -2024,6 +2245,33 @@ dependencies = [
 ]
 
 [[package]]
+name = "tokio"
+version = "1.54.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "f7702d3d4e86c25d85d951165f46c3ca888d603a63ed730268bec62f60d67312"
+dependencies = [
+ "bytes",
+ "libc",
+ "mio",
+ "pin-project-lite",
+ "signal-hook-registry",
+ "socket2",
+ "tokio-macros",
+ "windows-sys 0.61.2",
+]
+
+[[package]]
+name = "tokio-macros"
+version = "2.7.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "78773a2a397f451582ce068015985c33193cf6dea8b74d2a639fe457b2f07b0e"
+dependencies = [
+ "proc-macro2",
+ "quote",
+ "syn 3.0.10",
+]
+
+[[package]]
 name = "tracing"
 version = "0.1.45"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2246,6 +2494,12 @@ name = "version_check"
 version = "0.9.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "0b928f33d975fc6ad9f86c8f283853ad26bdd5b10b7f1542aa2fa15e2289105a"
+
+[[package]]
+name = "wasi"
+version = "0.11.1+wasi-snapshot-preview1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "ccf3ec651a847eb01de73ccad15eb7d99f80485de043efb2f370cd654f4ea44b"
 
 [[package]]
 name = "wasm-bindgen"

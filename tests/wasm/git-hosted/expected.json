@@ -1,0 +1,47 @@
+{
+  "cycles": [],
+  "importers": {
+    ".": {
+      "closure": [
+        "is-number@https://codeload.github.com/jonschlinkert/is-number/tar.gz/98e8ff1da1a89f93d1397a24d7413ed15421c139"
+      ],
+      "deps": {
+        "is-number": "is-number@https://codeload.github.com/jonschlinkert/is-number/tar.gz/98e8ff1da1a89f93d1397a24d7413ed15421c139"
+      },
+      "devDeps": {},
+      "hoisted": {
+        "private": {},
+        "public": {}
+      },
+      "optionalDeps": {}
+    }
+  },
+  "lockfileVersion": "9.0",
+  "packages": {
+    "is-number@https://codeload.github.com/jonschlinkert/is-number/tar.gz/98e8ff1da1a89f93d1397a24d7413ed15421c139": {
+      "fetch": {
+        "integrity": "sha512-i6H8exN6+GNlQil/h332wpAVudv+/oZHE+RB5X5II0plCyeoaTz0ajgHZMF/FEU1kTCLcSVo6a7Be/oOPr5ivg==",
+        "type": "tarball",
+        "url": "https://codeload.github.com/jonschlinkert/is-number/tar.gz/98e8ff1da1a89f93d1397a24d7413ed15421c139"
+      },
+      "hasBin": false,
+      "name": "is-number",
+      "version": "https://codeload.github.com/jonschlinkert/is-number/tar.gz/98e8ff1da1a89f93d1397a24d7413ed15421c139"
+    }
+  },
+  "patchedDependencies": {},
+  "skipped": [],
+  "snapshots": {
+    "is-number@https://codeload.github.com/jonschlinkert/is-number/tar.gz/98e8ff1da1a89f93d1397a24d7413ed15421c139": {
+      "allowBuild": false,
+      "deps": {},
+      "dirName": "is-number@https+++codeload.github.com+jonschlinkert+is-number+tar.gz+98e8ff1da1a89f93d1397a24d7413ed15421c139",
+      "name": "is-number",
+      "optional": false,
+      "package": "is-number@https://codeload.github.com/jonschlinkert/is-number/tar.gz/98e8ff1da1a89f93d1397a24d7413ed15421c139",
+      "version": "https://codeload.github.com/jonschlinkert/is-number/tar.gz/98e8ff1da1a89f93d1397a24d7413ed15421c139",
+      "workspace": false
+    }
+  },
+  "workspacePackages": []
+}

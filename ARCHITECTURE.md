@@ -10,8 +10,8 @@ monorepo workspaces without running `pnpm install` at build time.
 pnpm-lock.yaml
       │
       ▼
-┌──────────┐   builtins.wasm (pnpm's parser) or IFD (Python/PyYAML)
-│ lockfile  │   — also computes dep-graph SCCs; YAML → Nix attrset
+┌──────────┐   builtins.wasm: pnpm's crates plan the install
+│ lockfile  │   (freshness, skips, names, closures, hoisting, SCCs)
 └────┬─────┘
      │  parsed: { packages, snapshots, importers, cycles, ... }
      ▼
@@ -222,22 +222,20 @@ can't order them either. Opt out with `prepareWorkspacePackages = false`.
 
 ## Lockfile Schema
 
-Two interchangeable parsers produce this shape, and `lib/lockfile.nix`
-picks one per evaluator:
+`lib/p2n.wasm`, built from `wasm/`, is a thin wrapper over pnpm's own crates
+(`pnpm-lockfile`, `pnpm-package-is-installable`, `pnpm-versions-overrider`,
+`pnpm-hoist`, `pnpm-build-policy`, `pnpm-patching-config`,
+`pnpm-strongly-connected-components`) from the `cramt/pnpm` fork, which lets
+them build for `wasm32-unknown-unknown`. It runs through Determinate Nix's
+`builtins.wasm`, so planning needs no IFD. Nix reads every file and passes
+the text in; `package.json` manifests are read through a `readManifest`
+callback the module calls per importer. The module is committed because
+building it in a derivation would bring IFD back, and the
+`p2n-wasm-up-to-date` flake check fails when it drifts from `wasm/`.
 
-- `lib/p2n.wasm`, built from `wasm/`, wraps pnpm's own `pnpm-lockfile`,
-  `pnpm-patching-config` and `pnpm-strongly-connected-components` crates
-  (from the `cramt/pnpm` fork, which lets them build for
-  `wasm32-unknown-unknown`). It runs through Determinate Nix's
-  `builtins.wasm`, so parsing needs no IFD. Nix reads the files and passes
-  their text in; the module does no IO. The module is committed because
-  building it in a derivation would bring IFD back, and the
-  `p2n-wasm-up-to-date` flake check fails when it drifts from `wasm/`.
-- `lib/parser.py` runs as IFD on every other evaluator.
-
-`scripts/compare-wasm-parser.sh <wasm> <lockfile> [workspace.yaml]` diffs
-the two on a lockfile. They agree on every v9 lockfile tried so far; only
-the wasm parser reads pnpm 13's next format.
+`tests/wasm/<case>/` holds golden plans (`nix flake check` with
+`wasm-builtin` on); `scripts/test-wasm-errors.sh` runs the cases that must
+fail, like a stale lockfile.
 
 The output for a `pnpm-lock.yaml` looks like this:
 
@@ -280,16 +278,16 @@ A snapshot is `react@18.2.0(react-dom@18.2.0)` — a specific peer
 resolution. Two snapshots can share the same package (tarball) but have
 different dependency graphs.
 
-## Key Encoding
+## Directory Names
 
 Snapshot keys can be very long (e.g., 953 chars for deck.gl with deep
-peer nesting). `lib/encode.nix` mirrors pnpm's `depPathToFilename`:
+peer nesting). Each snapshot's `dirName` comes from pnpm's own
+`to_virtual_store_name`: path-illegal characters replaced, peer suffixes
+flattened (`a@1.0.0(b@2.0.0)` → `a@1.0.0_b@2.0.0`), and names longer than
+`virtualStoreDirMaxLength` (120 by default) shortened with a hash, exactly
+as pnpm names them.
 
-- Replace path-illegal characters (`/ : * ? " < > | \`) with `+`
-- If result exceeds 120 chars: truncate to 93 chars + `_` + 26-char
-  sha256 prefix
-
-This encoding is used as the directory name under `.pnpm/` and inside cells.
+This name is used as the directory under `.pnpm/` and inside cells.
 
 ## API
 
@@ -352,15 +350,16 @@ pnpm2nix.nodeModules  # parsed → farmLib → { mkImporterNodeModules, ... }
    parallel, but a very popular leaf (tslib, ms, debug) touches a few
    hundred cells.
 
-3. **IFD cold start**: The lockfile parser uses Import From Derivation
-   (Python + PyYAML). On a fresh machine, the first `nix eval` must build
-   the Python environment before evaluation can proceed.
+3. **Planning needs `builtins.wasm`**: Determinate Nix with the
+   `wasm-builtin` experimental feature. Planning a lockfile Nix hasn't seen
+   before takes ~0.7s on a ~3k-snapshot monorepo; there is no IFD.
 
-4. **Git/tarball-by-path dependencies**: Only registry tarballs with
-   `integrity` hashes are supported. Git dependencies and `tarball:`
-   resolutions without integrity have no hash to fetch content-addressed;
-   the parser fails loudly with a clear error rather than silently dropping
-   them.
+4. **Unpinnable dependencies**: tarballs are fetched by integrity, and git
+   dependencies (including GitHub/GitLab/Bitbucket archive URLs) by the
+   commit pnpm recorded, with `builtins.fetchGit` at eval time. A tarball
+   URL with neither, or a local directory, can't be pinned; if anything
+   installs it, planning fails with an error naming it rather than silently
+   dropping it.
 
 5. **Node bumps rebuild the farm**: `patchShebangs` bakes the concrete Node
    store path into every extracted package with a shebang bin, so a `nodejs`

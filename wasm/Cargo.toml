@@ -9,9 +9,19 @@ crate-type = ["cdylib"]
 
 [dependencies]
 nix-wasm-rust = { git = "https://github.com/DeterminateSystems/nix-wasm-rust", rev = "7fd8f02a9d551a62cdd0698b71f3dc8781ca89f4" }
-pnpm-lockfile = { git = "https://github.com/cramt/pnpm", rev = "77ac56deedb44d0b5c6080a10d650b807b701dab" }
-pnpm-patching-config = { git = "https://github.com/cramt/pnpm", rev = "77ac56deedb44d0b5c6080a10d650b807b701dab" }
-pnpm-strongly-connected-components = { git = "https://github.com/cramt/pnpm", rev = "77ac56deedb44d0b5c6080a10d650b807b701dab" }
+pnpm-build-policy = { git = "https://github.com/cramt/pnpm", rev = "e7bb3f48327a2cdc0e4f38b3961e2586c4583df4" }
+pnpm-catalogs-types = { git = "https://github.com/cramt/pnpm", rev = "e7bb3f48327a2cdc0e4f38b3961e2586c4583df4" }
+pnpm-config-parse-overrides = { git = "https://github.com/cramt/pnpm", rev = "e7bb3f48327a2cdc0e4f38b3961e2586c4583df4" }
+pnpm-hoist = { git = "https://github.com/cramt/pnpm", rev = "e7bb3f48327a2cdc0e4f38b3961e2586c4583df4" }
+pnpm-lockfile = { git = "https://github.com/cramt/pnpm", rev = "e7bb3f48327a2cdc0e4f38b3961e2586c4583df4" }
+pnpm-matcher = { git = "https://github.com/cramt/pnpm", rev = "e7bb3f48327a2cdc0e4f38b3961e2586c4583df4" }
+pnpm-package-is-installable = { git = "https://github.com/cramt/pnpm", rev = "e7bb3f48327a2cdc0e4f38b3961e2586c4583df4" }
+pnpm-package-manifest = { git = "https://github.com/cramt/pnpm", rev = "e7bb3f48327a2cdc0e4f38b3961e2586c4583df4" }
+pnpm-patching-config = { git = "https://github.com/cramt/pnpm", rev = "e7bb3f48327a2cdc0e4f38b3961e2586c4583df4" }
+pnpm-strongly-connected-components = { git = "https://github.com/cramt/pnpm", rev = "e7bb3f48327a2cdc0e4f38b3961e2586c4583df4" }
+pnpm-versions-overrider = { git = "https://github.com/cramt/pnpm", rev = "e7bb3f48327a2cdc0e4f38b3961e2586c4583df4" }
+indexmap = { version = "2", features = ["serde"] }
+serde_json = "1"
 serde = { version = "1", features = ["derive"] }
 serde-saphyr = "2.2.0"
 
@@ -21,3 +31,10 @@ lto = true
 codegen-units = 1
 panic = "abort"
 strip = true
+
+# pnpm builds against its own node-semver fork through its workspace's
+# [patch.crates-io], which doesn't reach crates consuming pnpm's. Without
+# this, pnpm's crates here would parse ranges with stock node-semver and
+# could disagree with pnpm. Keep the rev in step with pnpm's Cargo.toml.
+[patch.crates-io]
+node-semver = { git = "https://github.com/pnpm/node-semver-rs", rev = "35c62d50b64e4a945d578c0b1687f0f5dc8dd209" }
