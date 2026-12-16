@@ -413,6 +413,9 @@
   # ---------------------------------------------------------------------------
 
   mkApp = app: let
+    # null ships the whole app dir, for outputs whose deploy tool runs from the
+    # app's own node_modules (e.g. `cf deploy --prebuilt`) even though the build
+    # also writes a dist/.
     distDir = app.distDir or "dist";
   in mkBuild {
     inherit (app) name path;
@@ -433,10 +436,12 @@
     installPhase = ''
       runHook preInstall
       mkdir -p $out
+      ${if distDir != null then ''
       if [ -d "${app.path}/${distDir}" ]; then
         cp -r "${app.path}/${distDir}/." $out/
       else
         echo "warning: dist dir ${app.path}/${distDir} not found; copying app dir as-is"
+      '' else ""}
         cp -r "${app.path}/." $out/
         # Workspace dependencies are relative links into the workspace
         # (node_modules/@repo/x -> ../../../../packages/x), which dangle once the
@@ -462,7 +467,7 @@
           done < <(cd "$srcDir" && find node_modules -mindepth 1 -maxdepth 2 -type l ! -path 'node_modules/.pnpm' ! -path 'node_modules/.bin/*')
         }
         p2nVendorWorkspaceLinks "$PWD/${app.path}" "$out"
-      fi
+      ${if distDir != null then "fi" else ""}
       runHook postInstall
     '';
   };

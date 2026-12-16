@@ -142,7 +142,8 @@ pnpm2nix.mkPnpmWorkspace {
       # Optional per-app overrides:
       version = "1.0.0";             # Default: "0.0.0"
       script = "build";              # pnpm script to run (default: "build")
-      distDir = "dist";              # Output directory (default: "dist")
+      distDir = "dist";              # Output directory (default: "dist"); null ships the
+                                     # whole app dir, workspace deps vendored
       buildEnv = {};                 # Extra env vars for this app
       extraNativeBuildInputs = [];   # Extra build inputs for this app
     }

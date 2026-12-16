@@ -203,7 +203,7 @@ Each app's `stdenv.mkDerivation`:
 
 3. **Build phase**: `pnpm --filter ./<app> run build`
 
-4. **Install phase**: copies `<app>/<distDir>/` to `$out/`
+4. **Install phase**: copies `<app>/<distDir>/` to `$out/`; with `distDir = null`, or no such dir, the whole app dir, with its workspace deps vendored under `$out/.p2n-workspace/`
 
 ### Workspace `prepare` scripts
 
