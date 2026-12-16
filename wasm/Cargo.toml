@@ -1,0 +1,23 @@
+[package]
+name = "p2n-wasm"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+nix-wasm-rust = { git = "https://github.com/DeterminateSystems/nix-wasm-rust", rev = "7fd8f02a9d551a62cdd0698b71f3dc8781ca89f4" }
+pnpm-lockfile = { git = "https://github.com/cramt/pnpm", rev = "77ac56deedb44d0b5c6080a10d650b807b701dab" }
+pnpm-patching-config = { git = "https://github.com/cramt/pnpm", rev = "77ac56deedb44d0b5c6080a10d650b807b701dab" }
+pnpm-strongly-connected-components = { git = "https://github.com/cramt/pnpm", rev = "77ac56deedb44d0b5c6080a10d650b807b701dab" }
+serde = { version = "1", features = ["derive"] }
+serde-saphyr = "2.2.0"
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true

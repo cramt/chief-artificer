@@ -269,9 +269,14 @@ Unknown systems fall back to including everything (no filtering).
   (the `packageManagerDependencies` pin) are handled; that document is
   skipped.
 - **Nix with flakes** enabled.
-- The lockfile parser uses IFD (Import From Derivation), which requires
-  Python 3 + PyYAML at eval time. These come from nixpkgs and are
-  cached after first eval.
+- **Lockfile parsing** takes one of two paths, picked automatically:
+  - On Determinate Nix with the `wasm-builtin` experimental feature on,
+    pnpm's own Rust lockfile parser runs at eval time through
+    `builtins.wasm` (`lib/p2n.wasm`, built from `wasm/`). No IFD. This
+    also reads pnpm 13's next lockfile format.
+  - Everywhere else, it falls back to IFD (Import From Derivation) through
+    `lib/parser.py`, which needs Python 3 + PyYAML at eval time. These come
+    from nixpkgs and are cached after the first eval.
 
 ## Limitations
 

@@ -10,8 +10,8 @@ monorepo workspaces without running `pnpm install` at build time.
 pnpm-lock.yaml
       │
       ▼
-┌──────────┐   IFD (Python/PyYAML) — also computes dep-graph SCCs
-│ lockfile  │   YAML → JSON → Nix attrset
+┌──────────┐   builtins.wasm (pnpm's parser) or IFD (Python/PyYAML)
+│ lockfile  │   — also computes dep-graph SCCs; YAML → Nix attrset
 └────┬─────┘
      │  parsed: { packages, snapshots, importers, cycles, ... }
      ▼
@@ -222,7 +222,24 @@ can't order them either. Opt out with `prepareWorkspacePackages = false`.
 
 ## Lockfile Schema
 
-The Python parser (`lib/parser.py`) converts `pnpm-lock.yaml` v9 into:
+Two interchangeable parsers produce this shape, and `lib/lockfile.nix`
+picks one per evaluator:
+
+- `lib/p2n.wasm`, built from `wasm/`, wraps pnpm's own `pnpm-lockfile`,
+  `pnpm-patching-config` and `pnpm-strongly-connected-components` crates
+  (from the `cramt/pnpm` fork, which lets them build for
+  `wasm32-unknown-unknown`). It runs through Determinate Nix's
+  `builtins.wasm`, so parsing needs no IFD. Nix reads the files and passes
+  their text in; the module does no IO. The module is committed because
+  building it in a derivation would bring IFD back, and the
+  `p2n-wasm-up-to-date` flake check fails when it drifts from `wasm/`.
+- `lib/parser.py` runs as IFD on every other evaluator.
+
+`scripts/compare-wasm-parser.sh <wasm> <lockfile> [workspace.yaml]` diffs
+the two on a lockfile. They agree on every v9 lockfile tried so far; only
+the wasm parser reads pnpm 13's next format.
+
+The output for a `pnpm-lock.yaml` looks like this:
 
 ```json
 {

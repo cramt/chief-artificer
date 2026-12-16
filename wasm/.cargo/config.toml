@@ -1,0 +1,8 @@
+[build]
+target = "wasm32-unknown-unknown"
+
+# The Nix host functions (`make_attrset`, `read_file_v2`, ...) are imports
+# Nix resolves at instantiation. Recent rustc no longer lets rust-lld leave
+# undefined symbols as imports by default.
+[target.wasm32-unknown-unknown]
+rustflags = ["-C", "link-arg=--allow-undefined"]
