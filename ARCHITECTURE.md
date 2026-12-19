@@ -339,11 +339,12 @@ pnpm2nix.nodeModules  # parsed → farmLib → { mkImporterNodeModules, ... }
    (Python + PyYAML). On a fresh machine, the first `nix eval` must build
    the Python environment before evaluation can proceed.
 
-4. **Git/tarball-by-path dependencies**: Only registry tarballs with
-   `integrity` hashes are supported. Git dependencies and `tarball:`
-   resolutions without integrity have no hash to fetch content-addressed;
-   the parser fails loudly with a clear error rather than silently dropping
-   them.
+4. **Git/tarball dependencies**: any `packages` entry with an `integrity`
+   hash is fetched, whatever its URL — pnpm 12 records one for GitHub
+   (codeload) and HTTP(S) tarball deps, whose snapshot keys carry the URL
+   in the version slot. Entries without integrity (older pnpm, non-GitHub
+   git) have no hash to fetch content-addressed; the parser fails loudly
+   with a clear error rather than silently dropping them.
 
 5. **Node bumps rebuild the farm**: `patchShebangs` bakes the concrete Node
    store path into every extracted package with a shebang bin, so a `nodejs`

@@ -82,15 +82,15 @@ def is_workspace_ref(spec: str) -> bool:
     return spec.startswith(("link:", "file:", "workspace:"))
 
 
-def is_unsupported_ref(value: str) -> bool:
+def is_url_ref(value: str) -> bool:
     """A dep/version whose value is a git or HTTP(S) tarball URL.
 
-    pnpm records these in the version position (git+ssh://…, or an
-    https://…/foo.tgz codeload URL) and they carry no integrity hash, so we
-    can't fetch them content-addressed. They must fail loudly at parse time:
-    left alone, `resolve_dep_key` mistakes the URL for an npm alias key that
-    matches no snapshot, and the dep is silently dropped — surfacing much
-    later as a runtime module-not-found. Aliases never contain '://', so this
+    pnpm records these in the version position: an
+    https://codeload.github.com/…/tar.gz/<sha> URL for GitHub deps, any
+    https://…/foo.tgz for tarball deps, git+ssh://… for other git hosts.
+    They're fetchable only when the matching `packages` entry carries an
+    integrity hash — pnpm 12 records one for GitHub and tarball deps; older
+    pnpm and non-GitHub git deps don't. Aliases never contain '://', so this
     can't misfire on a real alias.
     """
     return "://" in value or value.startswith("git+")
@@ -114,6 +114,8 @@ def is_alias_dep(dep_name: str, dep_value: str) -> bool:
     if dep_value[0].isdigit():
         return False
     if dep_value.startswith(("link:", "file:", "workspace:")):
+        return False
+    if is_url_ref(dep_value):
         return False
     return True
 
@@ -304,8 +306,9 @@ def main(lockfile_path: str, workspace_yaml_path: str | None = None) -> None:
         resolution = (meta or {}).get("resolution") or {}
         integrity = resolution.get("integrity")
         if not integrity:
-            # tarball-by-path or git resolutions live in `resolution.tarball`
-            # without integrity; out of scope for v0.
+            # Git deps from older pnpm (and non-GitHub git hosts) carry only a
+            # URL or repo+commit. No hash, so nothing to fetch content-addressed;
+            # any snapshot that needs one fails below with a named error.
             continue
         url = resolution.get("tarball") or tarball_url(name, version)
         packages[f"{name}@{version}"] = {
@@ -341,16 +344,18 @@ def main(lockfile_path: str, workspace_yaml_path: str | None = None) -> None:
             continue
 
         package_id = f"{name}@{version}"
+        if is_url_ref(version) and package_id not in packages:
+            # Leaving it out would drop the dep silently and surface much
+            # later as a runtime module-not-found.
+            raise SystemExit(
+                f"pnpm2nix: git/URL dependency {key!r} has no integrity hash "
+                f"in pnpm-lock.yaml, so it can't be fetched content-addressed. "
+                f"pnpm 12 records one for GitHub and tarball deps: re-run "
+                f"`pnpm install` with it to refresh the lockfile."
+            )
         deps_combined: dict[str, str] = {}
         for k in ("dependencies", "optionalDependencies"):
             for dep_name, dep_value in ((meta or {}).get(k) or {}).items():
-                if is_unsupported_ref(str(dep_value)):
-                    raise SystemExit(
-                        f"pnpm2nix: unsupported git/URL dependency: {key!r} "
-                        f"depends on {dep_name!r} via {dep_value!r}. Only "
-                        f"registry tarballs with an integrity hash are "
-                        f"supported."
-                    )
                 import_name, snapshot_key = resolve_dep_key(dep_name, dep_value)
                 deps_combined[import_name] = snapshot_key
 
@@ -379,13 +384,6 @@ def main(lockfile_path: str, workspace_yaml_path: str | None = None) -> None:
                 version_field = (dep_meta or {}).get("version")
                 if not version_field:
                     continue
-                if is_unsupported_ref(str(version_field)):
-                    raise SystemExit(
-                        f"pnpm2nix: unsupported git/URL dependency in importer "
-                        f"{path!r}: {dep_name!r} via {version_field!r}. Only "
-                        f"registry tarballs with an integrity hash are "
-                        f"supported."
-                    )
                 _import_name, snapshot_key = resolve_dep_key(
                     dep_name, version_field
                 )

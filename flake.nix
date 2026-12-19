@@ -25,6 +25,12 @@
           python3 ${./tests/patched-dependencies/test_resolve.py} ${./lib/parser.py}
           touch $out
         '';
+        url-deps = pkgs.runCommand "url-deps" {
+          nativeBuildInputs = [ (pkgs.python3.withPackages (ps: [ ps.pyyaml ])) pkgs.jq ];
+        } ''
+          bash ${./tests/url-deps/run.sh} ${./lib/parser.py} ${./tests/url-deps}
+          touch $out
+        '';
       };
 
       packages = {

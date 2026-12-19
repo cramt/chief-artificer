@@ -280,11 +280,17 @@ Unknown systems fall back to including everything (no filtering).
   only workspace packages' own `prepare` is. Packages like
   esbuild and sharp that ship prebuilt binaries work fine; packages that
   compile native code in postinstall will not.
-- **Git/tarball dependencies** without integrity hashes are unsupported —
-  there's no hash to fetch them content-addressed. pnpm2nix fails at parse
-  time with a clear error naming the offending dependency, rather than
-  silently dropping it (which would surface as a runtime module-not-found).
-  Only registry tarballs with `integrity` in the lockfile are supported.
+- **Git/tarball dependencies** need an `integrity` hash in the lockfile.
+  pnpm 12 records one for GitHub (`github:owner/repo#sha`) and HTTP(S)
+  tarball deps, so those are fetched like any registry tarball. Older
+  pnpm, and git deps on other hosts (`git+ssh://…`), leave it out; with no
+  hash there's nothing to fetch content-addressed, so pnpm2nix fails at
+  parse time naming the dependency rather than silently dropping it.
+  Re-locking with pnpm 12 fixes the GitHub/tarball case.
+  A GitHub dep is the repo snapshot, not a packed tarball: its `prepare`
+  script is not run.
+- **No private registries.** Tarballs are fetched with plain `fetchurl`,
+  so registries that need credentials don't work.
 - **Reverse-dependency cascade.** Bumping a package rebuilds the cells of
   everything that transitively depends on it. Each cell is one small
   package copy and they build in parallel, but very popular leaves
@@ -297,6 +303,18 @@ Unknown systems fall back to including everything (no filtering).
 - **Hoist fallback needs the sandbox.** Undeclared-dependency resolution
   (pnpm's `.pnpm/node_modules` hoist) is provided via a `/build/.p2n-hoist`
   indirection that assumes the standard Nix sandbox build dir.
+
+## Compared with pnpm's own Nix recipe
+
+pnpm documents a Nix recipe at <https://pnpm.io/nix> (pnpm ≥ 12.19). It
+lists tarballs with `pnpm sbom`, fetches each one with `fetchurl`, and runs
+a real `pnpm install --offline` over them. Pick it when you want pnpm's
+exact install, lifecycle scripts included, for one project. Pick pnpm2nix
+for monorepos: the SBOM collapses peer-resolved snapshots to
+`name@version` and carries no `os`/`cpu`, so that recipe has one install
+for the whole workspace, fetches every platform's binaries, and reruns the
+install on any lockfile change. pnpm2nix keeps per-snapshot cells,
+per-app closures and platform filtering.
 
 ## How it Works
 

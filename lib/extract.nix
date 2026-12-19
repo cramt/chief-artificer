@@ -32,7 +32,7 @@
       path = workspaceSrc + "/${patchInfo.path}";
       name = lib.strings.sanitizeDerivationName (builtins.baseNameOf patchInfo.path);
     } else null;
-  in runCommand "pnpm-pkg-${safeName}-${spec.version}" {
+  in runCommand (lib.strings.sanitizeDerivationName "pnpm-pkg-${safeName}-${spec.version}") {
     nativeBuildInputs = [ gnutar gzip nodejs ] ++ lib.optional hasPatch gitMinimal;
     inherit tarball;
     passthru = { inherit (spec) name version hasBin; };
