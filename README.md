@@ -27,6 +27,15 @@ Named after Urza, Chief Artificer.
 | `gradle` | `gradle/verification-metadata.xml` | `gradle.mkProject` | [backends/gradle](backends/gradle/README.md) |
 | `android` | same as gradle, plus an SDK | `android.mkApp` | [backends/android](backends/android/README.md) |
 
+## Examples
+
+`examples/react-native-hello` is the React Native CLI template (RN 0.89),
+built into a release APK by the pnpm and android backends together, offline:
+
+```bash
+nix build .#example-react-native-hello
+```
+
 ## Usage
 
 ```nix
