@@ -70,7 +70,12 @@ let
       || lib.hasPrefix "file:" afterAt
       || lib.hasPrefix "workspace:" afterAt;
   in
-    (snap != null && (snap.workspace or false)) || isLinkLike;
+    # The parser's flag is authoritative where there's a snapshot: a `file:`
+    # tarball is a real package. The prefix only decides for importer links
+    # with no snapshot.
+    if snap != null
+    then snap.workspace or false
+    else isLinkLike;
 
   # Build one importer's node_modules derivation. The output is a directory of
   # symlinks: .pnpm points to the shared farm, top-level deps point into .pnpm,

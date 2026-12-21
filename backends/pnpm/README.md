@@ -210,7 +210,8 @@ Each pipeline stage is exposed for advanced use or debugging:
 artificer.pnpm.lockfile    # path → workspaceYamlPath-or-null → parsed attrset (IFD)
                            # workspaceYamlPath is needed for pnpm 11+ patchedDependencies
                            # paths; pass null when unused.
-artificer.pnpm.fetch       # parsed → { "pkg@ver" = <tarball>; ... }
+artificer.pnpm.fetch       # parsed → workspaceSrc → { "pkg@ver" = <tarball>; ... }
+                           # workspaceSrc holds `file:` tarballs; pass it even when unused.
 artificer.pnpm.extract     # parsed → fetched → workspaceSrc → { "pkg@ver" = <extracted>; ... }
                            # workspaceSrc is the monorepo root, needed to resolve
                            # patchedDependencies patch files; pass it even when unused.
@@ -289,6 +290,10 @@ Unknown systems fall back to including everything (no filtering).
   Re-locking with pnpm 12 fixes the GitHub/tarball case.
   A GitHub dep is the repo snapshot, not a packed tarball: its `prepare`
   script is not run.
+- **`file:` tarballs** (`"dep": "file:deps/dep-1.0.0.tgz"`, a tarball vendored
+  in the repo) are read from the workspace source and checked against the
+  lockfile's integrity like any registry tarball. `file:` directories stay
+  workspace links.
 - **No private registries.** Tarballs are fetched with plain `fetchurl`,
   so registries that need credentials don't work.
 - **Reverse-dependency cascade.** Bumping a package rebuilds the cells of

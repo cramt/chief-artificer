@@ -109,8 +109,9 @@
     ) parsed.snapshots;
   };
 
-  # Stage 2: one fetchurl per unique name@version (platform-filtered)
-  fetched = (callPackage ./fetch.nix {}) platformParsed;
+  # Stage 2: one fetchurl per unique name@version (platform-filtered);
+  # workspace is passed for `file:` tarballs, which live inside it.
+  fetched = (callPackage ./fetch.nix {}) platformParsed workspaceRoot;
 
   # Stage 3: one tar extraction + patchShebangs per package (platform-filtered)
   # workspace is passed so extract can apply pnpm patches (patchedDependencies).

@@ -315,7 +315,7 @@ For non-workspace use or debugging:
 
 ```nix
 artificer.pnpm.lockfile     # pnpmLockYaml → parsed
-artificer.pnpm.fetch        # parsed → fetched
+artificer.pnpm.fetch        # parsed → workspaceSrc → fetched
 artificer.pnpm.extract      # parsed → fetched → workspaceSrc → extracted
 artificer.pnpm.farm         # parsed → extracted → { cells, compose, composeFor, closureFor, ... }
 artificer.pnpm.nodeModules  # parsed → farmLib → { mkImporterNodeModules, ... }

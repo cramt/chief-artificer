@@ -330,7 +330,10 @@ def main(lockfile_path: str, workspace_yaml_path: str | None = None) -> None:
             continue
         name, version, _peer = parsed
 
-        if is_workspace_ref(version):
+        # A `file:` tarball (`file:deps/x.tgz`) is a locked package, with an
+        # integrity in `packages`; `file:` directories and link:/workspace:
+        # never have one, and are links into the workspace.
+        if is_workspace_ref(version) and f"{name}@{version}" not in packages:
             # workspace package — caller resolves to a path on disk.
             workspace_packages.append(key)
             snapshots[key] = {

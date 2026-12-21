@@ -7,7 +7,17 @@
     apps = [ { name = "web"; path = "apps/web"; } ];
     nodejs = pkgs.nodejs_22;
   };
+  # An app depending on a tarball vendored in the repo (`file:` dep).
+  fileDep = backend.mkWorkspace {
+    workspace = ./tests/file-dep;
+    apps = [ { name = "web"; path = "apps/web"; } ];
+    nodejs = pkgs.nodejs_22;
+  };
 in {
+  file-dep = pkgs.runCommand "file-dep" {} ''
+    [ "$(cat ${fileDep.apps.web}/out.txt)" = "hello from a file: tarball" ]
+    touch $out
+  '';
   workspace = pkgs.runCommand "workspace" {} ''
     [ "$(cat ${workspace.apps.web}/out.txt)" = "   ok" ]
     touch $out
