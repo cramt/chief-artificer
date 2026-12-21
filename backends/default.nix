@@ -3,6 +3,7 @@
 #   checks.nix   { pkgs } -> attrset of check derivations (checks.${system}.<name>-<check>)
 # Adding an ecosystem means adding a directory and one line below.
 {
+  android = ./android;
   gradle = ./gradle;
   pnpm = ./pnpm;
 }
