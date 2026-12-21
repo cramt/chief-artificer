@@ -438,6 +438,7 @@
     buildEnv = app.buildEnv or {};
     extraNativeBuildInputs = app.extraNativeBuildInputs or [];
     preBuildPackages = app.preBuildPackages or [];
+    materializeNodeModules = app.materializeNodeModules or false;
     # Only the prepared packages this app reaches, so another package's
     # `prepare` output changing doesn't touch this derivation.
     overlay = filter (p: builtins.elem p preparedPaths)
@@ -510,6 +511,14 @@
     hoistSetup = ''
       ln -sfn "${appHoistFarm}/.pnpm/node_modules" "$NIX_BUILD_TOP/.p2n-hoist"
     '';
+    # `materializeNodeModules = true`: copy the closure out of the cells into
+    # a real, writable node_modules/.pnpm (see materialize.mjs), for tools
+    # that resolve a package's real path and write beside it or index it
+    # (Gradle included builds, Metro). Costs a copy of the closure per build.
+    materializeLines = lib.optionalString (build.materializeNodeModules or false) ''
+      node ${./materialize.mjs} ${appHoistFarm} node_modules \
+        ${lib.escapeShellArgs (map (p: "${p}/node_modules") (lib.remove "." appComponents))}
+    '';
     appBuildEnv = buildEnv // (build.buildEnv or {});
     appExtraNative = extraNativeBuildInputs ++ (build.extraNativeBuildInputs or []);
     # Workspace packages whose build script must run before the app build.
@@ -561,6 +570,7 @@
         ${extrasInjection}
         ${overlayPreparedLines (build.overlay or [])}
         ${setupAll}
+        ${materializeLines}
         runHook postConfigure
       '';
 

@@ -26,9 +26,6 @@
     flags = [ "-PreactNativeArchitectures=arm64-v8a,x86_64" ];
     # Autolinking and the JS bundle both shell out to node.
     lockInputs = [ nodejs ];
-    # RN's Gradle plugin and autolinked native libraries get writable
-    # copies (see android.mkGradleEnv).
-    reactNative.nodeModules = "../node_modules";
   };
 
   workspace = artificer.pnpm.mkWorkspace {
@@ -40,6 +37,9 @@
         path = ".";
         script = "build:android";
         distDir = "android/app/build/outputs/apk/release";
+        # Gradle builds RN's plugin and every native library in place, and
+        # Metro indexes node_modules: both need it real and inside the build.
+        materializeNodeModules = true;
       }
     ];
     extraNativeBuildInputs = [ gradleEnv.offlineGradle ];

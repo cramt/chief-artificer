@@ -144,6 +144,11 @@ artificer.pnpm.mkWorkspace {
       script = "build";              # pnpm script to run (default: "build")
       distDir = "dist";              # Output directory (default: "dist"); null ships the
                                      # whole app dir, workspace deps vendored
+      materializeNodeModules = false; # Copy the closure into a real, writable
+                                     # node_modules/.pnpm before building, for
+                                     # tools that write beside a package's real
+                                     # path or index node_modules (Gradle,
+                                     # Metro). Costs a copy of the closure.
       buildEnv = {};                 # Extra env vars for this app
       extraNativeBuildInputs = [];   # Extra build inputs for this app
     }

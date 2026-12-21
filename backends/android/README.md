@@ -57,31 +57,21 @@ gradleEnv = artificer.android.mkGradleEnv {
   sdk = { acceptAndroidSdkLicense = true; platforms = [ "37.0" ]; buildTools = [ "37.0.0" ]; ndk = [ "…" ]; cmake = [ "3.22.1" ]; };
   tasks = [ "assembleRelease" ];
   lockInputs = [ pkgs.nodejs_22 ];     # autolinking and bundling run node
-  reactNative.nodeModules = "../node_modules";
 };
 artificer.pnpm.mkWorkspace {
   workspace = ./.;
   apps = [ { name = "app"; path = "."; script = "build:android";   # cd android && gradle assembleRelease
-             distDir = "android/app/build/outputs/apk/release"; } ];
+             distDir = "android/app/build/outputs/apk/release";
+             materializeNodeModules = true; } ];
   extraNativeBuildInputs = [ gradleEnv.offlineGradle ];
 }
 ```
 
-`reactNative` covers what pnpm's store-backed node_modules breaks:
-
-- RN's Gradle plugin (an included build) and every autolinked library with an
-  `android/` dir are Gradle projects Gradle writes into. They get writable
-  copies before Gradle starts.
-- Metro only resolves files inside its watch folders, following symlinks
-  through its own file map. The backend exports
-  `ARTIFICER_METRO_WATCH_FOLDERS`: the compose farm, the hoist farm and every
-  cell of the app's closure. The app's `metro.config.js` has to add them:
-
-  ```js
-  watchFolders: (process.env.ARTIFICER_METRO_WATCH_FOLDERS ?? '').split('\n').filter(Boolean),
-  ```
-
-  Outside Nix it's unset, so nothing changes.
+`materializeNodeModules = true` (a pnpm backend app option) gives the build a
+real, writable `node_modules/.pnpm`. RN needs it: Gradle builds RN's plugin
+and every autolinked library in place, and Metro only indexes files inside
+the project, while pnpm's store-backed node_modules are read-only and live
+in the store.
 
 With pnpm's isolated layout, the RN tooling looks for a few packages at the
 app root that are only there as direct dependencies. Add
