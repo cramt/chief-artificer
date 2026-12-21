@@ -13,6 +13,7 @@
 //  2. symlinks into a cell (inter-cell deps) are rewritten into the copy;
 //  3. the farm's hoist dir becomes .pnpm/node_modules, where pnpm keeps it;
 //  4. each importer's `.pnpm` link and absolute `.bin` links point at the copy.
+// Every link it writes is relative.
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
@@ -44,13 +45,17 @@ const cellOf = (t) => {
   return cellRoots.has(root) ? root : null;
 };
 
+// Relative links, as pnpm writes them, so the tree still resolves wherever
+// it's copied to (the t3code lock step builds one, then copies it out).
+const linkTo = (target, p) => fs.symlinkSync(path.relative(path.dirname(p), target), p);
+
 let rewritten = 0;
 const relink = (p) => {
   const t = fs.readlinkSync(p);
   const root = path.isAbsolute(t) ? cellOf(t) : null;
   if (!root) return;
   fs.unlinkSync(p);
-  fs.symlinkSync(path.join(dest, t.slice(root.length + 1)), p);
+  linkTo(path.join(dest, t.slice(root.length + 1)), p);
   rewritten++;
 };
 // A snapshot's node_modules holds the package's own dir and links to its
@@ -79,7 +84,7 @@ for (const nm of importers) {
   const link = path.join(nm, ".pnpm");
   if (path.resolve(link) !== dest) {
     fs.rmSync(link, { recursive: true, force: true });
-    fs.symlinkSync(dest, link);
+    linkTo(dest, link);
   }
   const bin = path.join(nm, ".bin");
   if (!fs.existsSync(bin)) continue;
@@ -89,7 +94,7 @@ for (const nm of importers) {
     const i = t.indexOf("/.pnpm/");
     if (path.isAbsolute(t) && t.startsWith("/nix/store/") && i !== -1) {
       fs.unlinkSync(p);
-      fs.symlinkSync(path.join(dest, t.slice(i + "/.pnpm/".length)), p);
+      linkTo(path.join(dest, t.slice(i + "/.pnpm/".length)), p);
     }
   }
 }

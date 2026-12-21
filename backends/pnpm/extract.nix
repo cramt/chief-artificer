@@ -6,6 +6,7 @@
   stdenv,
   nodejs,
   gitMinimal,
+  gnupatch,
 }: parsed: fetched: workspaceSrc: let
   # One derivation per name@version. Output layout is a flat directory containing
   # the package's contents directly (i.e., the contents of `package/` from the tarball).
@@ -41,7 +42,7 @@
       name = lib.strings.sanitizeDerivationName (builtins.baseNameOf patchInfo.path);
     } else null;
   in runCommand (lib.strings.sanitizeDerivationName "pnpm-pkg-${safeName}-${spec.version}") {
-    nativeBuildInputs = [ gnutar gzip nodejs ] ++ lib.optional hasPatch gitMinimal;
+    nativeBuildInputs = [ gnutar gzip nodejs ] ++ lib.optionals hasPatch [ gitMinimal gnupatch ];
     tarball = if isDirectory then "" else tarball;
     passthru = { inherit (spec) name version hasBin; };
   } (''
@@ -99,7 +100,14 @@
     done < "$patchTmp/deletions"
 
     if [ "$(cat "$patchTmp/status")" = 1 ]; then
-      git apply --unsafe-paths "$patchTmp/rest.patch"
+      # git apply won't move a hunk that has no context lines off its
+      # recorded line (micromark-extension-llm-math@3.1.0's `@@ -10,1 +10,1 @@`
+      # is really line 11); pnpm's applier and GNU patch both relocate it.
+      # git apply is all-or-nothing, so a refusal leaves the tree as it was.
+      if ! git apply --unsafe-paths "$patchTmp/rest.patch"; then
+        echo "chief-artificer/pnpm: git apply refused ${patchInfo.path}, retrying with patch(1)"
+        patch -p1 --forward --no-backup-if-mismatch < "$patchTmp/rest.patch"
+      fi
     fi
 
     rm -rf "$patchTmp"
