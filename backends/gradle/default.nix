@@ -4,50 +4,96 @@
   repoLib = pkgs.callPackage ./repo.nix {};
   lockfile = pkgs.callPackage ./lockfile.nix {};
 
-  # `gradle` on PATH that only ever talks to the offline repo. Everything a
-  # build needs to run Gradle in the sandbox, as one input: drop it into any
-  # derivation's nativeBuildInputs (the android backend and an RN app's pnpm
-  # build both do).
+  exportEnv = env:
+    lib.concatStrings (lib.mapAttrsToList (k: v: "export ${k}=${lib.escapeShellArg v}\n") env);
+
+  # `gradle` on PATH that only ever talks to the offline repo, with `flags`
+  # and `env` baked in. Everything a build needs to run Gradle in the sandbox,
+  # as one input: drop it into any derivation's nativeBuildInputs.
   mkOfflineGradle = {
     gradle,
     repo,
+    flags ? [],
+    env ? {},
+    # Shell run before Gradle, for env that depends on the build ($TMPDIR).
+    preamble ? "",
   }:
     pkgs.writeShellScriptBin "gradle" ''
+      ${exportEnv env}
+      ${preamble}
       export ARTIFICER_MAVEN_REPO=${repo}
       export GRADLE_USER_HOME="''${GRADLE_USER_HOME:-''${TMPDIR:-/tmp}/gradle-home}"
       # native-platform unpacks its .so files here; the default is under $HOME.
       export GRADLE_OPTS="-Dorg.gradle.native.dir=''${TMPDIR:-/tmp}/gradle-native ''${GRADLE_OPTS:-}"
       exec ${gradle}/bin/gradle --offline --no-daemon --console=plain \
-        --init-script ${./offline.init.gradle} "$@"
+        --init-script ${./offline.init.gradle} ${lib.escapeShellArgs flags} "$@"
     '';
 
   # The lock step: run the same tasks online against a throwaway Gradle home
-  # and have Gradle write gradle/verification-metadata.xml itself.
+  # and have Gradle write gradle/verification-metadata.xml itself. Run it
+  # from the Gradle root (the dir with settings.gradle).
   mkLockScript = {
     gradle,
     tasks,
-    gradleFlags ? [],
-    runtimeEnv ? {},
+    flags ? [],
+    env ? {},
+    runtimeInputs ? [],
   }:
     pkgs.writeShellApplication {
       name = "gradle-lock";
-      inherit runtimeEnv;
+      runtimeEnv = env;
+      inherit runtimeInputs;
       text = ''
         home=$(mktemp -d)
         trap 'rm -rf "$home"' EXIT
         GRADLE_USER_HOME=$home ${gradle}/bin/gradle --no-daemon --console=plain \
           --no-configuration-cache --rerun-tasks \
           --write-verification-metadata sha256 \
-          ${lib.escapeShellArgs (gradleFlags ++ tasks)} "$@"
+          ${lib.escapeShellArgs (flags ++ tasks)} "$@"
         echo "wrote gradle/verification-metadata.xml"
       '';
     };
 
-  mkProject = pkgs.callPackage ./project.nix {
-    inherit gradleLib repoLib lockfile mkOfflineGradle mkLockScript;
+  # Everything about running one Gradle root offline, without deciding what
+  # derivation it runs in: mkProject uses it for a plain Gradle build, and an
+  # RN app's pnpm build puts `offlineGradle` on its PATH.
+  mkEnv = {
+    # Gradle root: holds settings.gradle(.kts), gradle/wrapper, and the lockfile.
+    src,
+    verificationMetadata ? src + "/gradle/verification-metadata.xml",
+    jdk ? null,
+    gradle ? gradleLib.gradleFromWrapper { inherit src jdk; },
+    repositories ? repoLib.defaultRepositories,
+    # Tasks the lock step runs; resolve the same set the build will.
+    tasks ? [ "build" ],
+    # Baked into both the offline gradle and the lock step.
+    flags ? [],
+    env ? {},
+    preamble ? "",
+    # Extra tools the lock step needs on PATH (node, for RN autolinking).
+    lockInputs ? [],
+  }: let
+    artifacts =
+      if builtins.pathExists verificationMetadata
+      then lockfile verificationMetadata
+      else
+        throw ''
+          chief-artificer/gradle: ${toString verificationMetadata} not found.
+          Generate it by running this env's `lock` from the Gradle root.
+        '';
+    repo = repoLib.mkRepo { inherit artifacts repositories; };
+  in {
+    inherit gradle repo artifacts tasks flags env;
+    offlineGradle = mkOfflineGradle { inherit gradle repo flags env preamble; };
+    lock = mkLockScript {
+      inherit gradle tasks flags env;
+      runtimeInputs = lockInputs;
+    };
   };
+
+  mkProject = pkgs.callPackage ./project.nix { inherit mkEnv; };
 in {
-  inherit mkProject mkOfflineGradle mkLockScript lockfile;
+  inherit mkEnv mkProject mkOfflineGradle mkLockScript lockfile;
   inherit (gradleLib) mkGradle gradleFromWrapper readWrapperVersion;
   inherit (repoLib) mkRepo defaultRepositories;
 }

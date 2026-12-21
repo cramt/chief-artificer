@@ -1,58 +1,36 @@
-# One Gradle build as a derivation: wrapper-pinned Gradle, artifacts from the
-# project's verification-metadata.xml, `gradle --offline <tasks>`.
+# One Gradle build as a derivation: mkEnv's offline gradle, `gradle <tasks>`.
 {
   lib,
   stdenv,
-  gradleLib,
-  repoLib,
-  lockfile,
-  mkOfflineGradle,
-  mkLockScript,
+  mkEnv,
 }: {
   pname,
   version ? "0.0.0",
   src,
-  verificationMetadata ? src + "/gradle/verification-metadata.xml",
-  jdk ? null,
-  gradle ? gradleLib.gradleFromWrapper { inherit src jdk; },
-  repositories ? repoLib.defaultRepositories,
   tasks ? [ "build" ],
-  gradleFlags ? [],
-  # Env the lock script runs with (an SDK path, say); the build gets the same
-  # through `env`/the derivation itself.
-  lockEnv ? {},
   nativeBuildInputs ? [],
   ...
 } @ args: let
-  artifacts =
-    if builtins.pathExists verificationMetadata
-    then lockfile verificationMetadata
-    else
-      throw ''
-        chief-artificer/gradle: ${toString verificationMetadata} not found.
-        Generate it from the project root with the lock script:
-          nix run .#<this package>.lock
-      '';
-  repo = repoLib.mkRepo { inherit artifacts repositories; };
-  offlineGradle = mkOfflineGradle { inherit gradle repo; };
-  lock = mkLockScript {
-    inherit gradle tasks gradleFlags;
-    runtimeEnv = lockEnv;
-  };
+  envArgNames = [ "verificationMetadata" "jdk" "gradle" "repositories" "gradleFlags" "gradleEnv" "gradlePreamble" "lockInputs" ];
+  gradleEnv = mkEnv ({
+    inherit src tasks;
+    flags = args.gradleFlags or [];
+    env = args.gradleEnv or {};
+    preamble = args.gradlePreamble or "";
+  } // lib.filterAttrs (n: _: builtins.elem n [ "verificationMetadata" "jdk" "gradle" "repositories" "lockInputs" ]) args);
 in
-  stdenv.mkDerivation (removeAttrs args [
-    "verificationMetadata" "jdk" "gradle" "repositories" "tasks" "gradleFlags" "lockEnv"
-  ] // {
+  stdenv.mkDerivation (removeAttrs args (envArgNames ++ [ "tasks" ]) // {
     inherit pname version src;
-    nativeBuildInputs = [ offlineGradle ] ++ nativeBuildInputs;
+    nativeBuildInputs = [ gradleEnv.offlineGradle ] ++ nativeBuildInputs;
 
     buildPhase = args.buildPhase or ''
       runHook preBuild
-      gradle ${lib.escapeShellArgs (gradleFlags ++ tasks)}
+      gradle ${lib.escapeShellArgs tasks}
       runHook postBuild
     '';
 
     passthru = (args.passthru or {}) // {
-      inherit gradle repo artifacts offlineGradle lock;
+      inherit gradleEnv;
+      inherit (gradleEnv) gradle repo artifacts offlineGradle lock;
     };
   })
