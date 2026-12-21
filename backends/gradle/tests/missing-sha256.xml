@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<verification-metadata xmlns="https://schema.gradle.org/dependency-verification">
+   <configuration>
+      <verify-metadata>true</verify-metadata>
+      <verify-signatures>false</verify-signatures>
+   </configuration>
+   <components>
+      <component group="com.example" name="nohash" version="1.0">
+         <artifact name="nohash-1.0.jar">
+            <md5 value="d41d8cd98f00b204e9800998ecf8427e"/>
+         </artifact>
+      </component>
+   </components>
+</verification-metadata>

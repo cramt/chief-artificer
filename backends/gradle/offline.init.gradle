@@ -1,0 +1,49 @@
+// Point every Maven repository the build declares at the offline repo in
+// $ARTIFICER_MAVEN_REPO. Rewriting URLs in place, instead of replacing the
+// containers, keeps repository content filters and declaration order intact.
+// Applies to every build in a composite, included plugin builds too.
+def offline = System.getenv("ARTIFICER_MAVEN_REPO")
+if (offline == null) throw new GradleException("chief-artificer/gradle: ARTIFICER_MAVEN_REPO is unset")
+def offlineUri = new File(offline).toURI()
+
+def redirect = { RepositoryHandler repos ->
+    repos.configureEach { repo ->
+        if (repo instanceof MavenArtifactRepository) {
+            repo.url = offlineUri
+            // Online, Gradle reads a .pom only to find the "published with
+            // Gradle metadata" marker, then verifies just the .module, so the
+            // lockfile never records that .pom. Asking for .module first and
+            // falling back to the .pom needs only what was recorded.
+            repo.metadataSources {
+                gradleMetadata()
+                mavenPom()
+            }
+        } else if (repo instanceof IvyArtifactRepository) {
+            throw new GradleException("chief-artificer/gradle: Ivy repository '${repo.name}' is not supported")
+        }
+    }
+}
+
+beforeSettings { settings ->
+    // An empty pluginManagement block means "implicit Gradle Plugin Portal",
+    // which isn't a container entry configureEach could see. Declare it.
+    if (settings.pluginManagement.repositories.isEmpty()) {
+        settings.pluginManagement.repositories.gradlePluginPortal()
+    }
+    redirect(settings.pluginManagement.repositories)
+    redirect(settings.dependencyResolutionManagement.repositories)
+    redirect(settings.buildscript.repositories)
+}
+
+allprojects {
+    redirect(buildscript.repositories)
+    redirect(repositories)
+}
+
+// Byte-identical archives across rebuilds: no mtimes, stable entry order.
+allprojects {
+    tasks.withType(AbstractArchiveTask).configureEach {
+        preserveFileTimestamps = false
+        reproducibleFileOrder = true
+    }
+}

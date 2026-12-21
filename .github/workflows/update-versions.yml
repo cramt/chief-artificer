@@ -1,8 +1,8 @@
-name: update-pnpm-versions
+name: update-versions
 
 on:
   schedule:
-    # Daily at 06:00 UTC. pnpm releases are infrequent enough that this
+    # Daily at 06:00 UTC. pnpm and Gradle release rarely enough that this
     # is generous; tighten if you want fresher data.
     - cron: "0 6 * * *"
   workflow_dispatch:
@@ -11,7 +11,7 @@ permissions:
   contents: write
 
 concurrency:
-  group: update-pnpm-versions
+  group: update-versions
   cancel-in-progress: false
 
 jobs:
@@ -25,21 +25,22 @@ jobs:
           # above is enough to push back to the same repo.
           persist-credentials: true
 
-      - name: Run update script
-        run: node backends/pnpm/scripts/update-versions.mjs
+      - name: Run update scripts
+        run: |
+          node backends/pnpm/scripts/update-versions.mjs
+          node backends/gradle/scripts/update-versions.mjs
 
       - name: Commit and push if changed
         run: |
-          if git diff --quiet -- backends/pnpm/data; then
-            echo "no new pnpm versions"
+          if git diff --quiet -- backends/*/data; then
+            echo "no new versions"
             exit 0
           fi
 
-          added="$(git diff --unified=0 -- backends/pnpm/data \
-            | grep -E '^\+\s*"' | wc -l)"
+          added="$(git diff --unified=0 -- backends/*/data | grep -E '^\+\s*"' | wc -l)"
 
           git config user.name  "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add backends/pnpm/data
-          git commit -m "chore: refresh pnpm-versions.json (+${added} versions)"
+          git add backends/*/data
+          git commit -m "chore: refresh version data (+${added} versions)"
           git push origin HEAD:main

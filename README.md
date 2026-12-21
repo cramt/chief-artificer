@@ -24,6 +24,7 @@ Named after Urza, Chief Artificer.
 | Backend | Input | Entry point | Docs |
 |---|---|---|---|
 | `pnpm` | `pnpm-lock.yaml` v9 (pnpm 9–12) | `pnpm.mkWorkspace` | [backends/pnpm](backends/pnpm/README.md) |
+| `gradle` | `gradle/verification-metadata.xml` | `gradle.mkProject` | [backends/gradle](backends/gradle/README.md) |
 
 ## Usage
 
