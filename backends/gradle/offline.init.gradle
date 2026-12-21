@@ -8,6 +8,12 @@ def offlineUri = new File(offline).toURI()
 
 def redirect = { RepositoryHandler repos ->
     repos.configureEach { repo ->
+        if (repo instanceof MavenArtifactRepository && repo.url?.scheme == "file") {
+            // An in-tree repository (Expo ships precompiled modules as a
+            // local-maven-repo inside each package) is part of the source
+            // already; it stays as declared. See mkEnv's localArtifacts.
+            return
+        }
         if (repo instanceof MavenArtifactRepository) {
             repo.url = offlineUri
             // Online, Gradle reads a .pom only to find the "published with

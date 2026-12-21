@@ -77,6 +77,11 @@
     # would pass and the offline build fail. Both get exactly these instead,
     # with auto-download off.
     javaToolchains ? [ pkgs.jdk17 pkgs.jdk21 ],
+    # Artifact -> bool: served by a `file:` repository in the source tree,
+    # so not fetched. The lockfile records every artifact Gradle resolved
+    # but not where from, and no remote has these. Each artifact is
+    # { group, name, version, file, path, sha256 }.
+    localArtifacts ? (_: false),
   }: let
     toolchainFlags = [
       "-Porg.gradle.java.installations.auto-download=false"
@@ -92,7 +97,10 @@
           chief-artificer/gradle: ${toString verificationMetadata} not found.
           Generate it by running this env's `lock` from the Gradle root.
         '';
-    repo = repoLib.mkRepo { inherit artifacts repositories; };
+    repo = repoLib.mkRepo {
+      inherit repositories;
+      artifacts = lib.filter (a: !(localArtifacts a)) artifacts;
+    };
   in {
     inherit gradle repo artifacts tasks env;
     flags = flags';

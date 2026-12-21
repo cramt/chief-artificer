@@ -32,6 +32,7 @@ Any other attribute goes to `stdenv.mkDerivation` as is.
 | `repositories` | Maven Central, Google, Gradle Plugin Portal | tried in order per artifact |
 | `gradleEnv` | `{}` | env vars for both the build and the lock script |
 | `javaToolchains` | JDK 17 and 21 | JDKs for `jvmToolchain(n)`; auto-download is off |
+| `localArtifacts` | `_: false` | artifact → bool: served by an in-tree `file:` repository, so not fetched |
 
 `passthru` carries `gradle`, `repo` (the offline Maven repo), `artifacts`,
 `offlineGradle`, and `lock`.
@@ -57,7 +58,10 @@ because Gradle only records what those tasks resolved.
 3. The fetches are symlinked into Maven layout as one offline repo.
 4. `offline.init.gradle` rewrites the URL of every Maven repository the build
    declares (settings, plugin management, buildscript, projects, included
-   builds) to that repo, and runs Gradle with `--offline`. Gradle still
+   builds) to that repo, and runs Gradle with `--offline`. `file:`
+   repositories stay as declared: they're part of the source (Expo ships
+   precompiled modules that way). The lockfile doesn't say which artifacts
+   they serve, so `localArtifacts` names them. Gradle still
    applies its own dependency verification against the same file.
 
 Three Gradle details matter here:
