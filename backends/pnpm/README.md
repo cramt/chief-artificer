@@ -297,8 +297,9 @@ Unknown systems fall back to including everything (no filtering).
   script is not run.
 - **`file:` tarballs** (`"dep": "file:deps/dep-1.0.0.tgz"`, a tarball vendored
   in the repo) are read from the workspace source and checked against the
-  lockfile's integrity like any registry tarball. `file:` directories stay
-  workspace links.
+  lockfile's integrity like any registry tarball. **`file:` directories**
+  are what pnpm calls injected: the directory becomes a package with its own
+  resolved deps, copied from the workspace minus its `node_modules`.
 - **No private registries.** Tarballs are fetched with plain `fetchurl`,
   so registries that need credentials don't work.
 - **Reverse-dependency cascade.** Bumping a package rebuilds the cells of

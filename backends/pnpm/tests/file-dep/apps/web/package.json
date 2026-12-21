@@ -1,1 +1,1 @@
-{ "name": "web", "version": "0.0.0", "scripts": { "build": "mkdir -p dist && node -e \"require('fs').writeFileSync('dist/out.txt', require('vendored-greeting')())\"" }, "dependencies": { "vendored-greeting": "file:../../deps/vendored-greeting-1.0.0.tgz" } }
+{ "name": "web", "version": "0.0.0", "scripts": { "build": "mkdir -p dist && node -e \"require('fs').writeFileSync('dist/out.txt', require('shout')(require('vendored-greeting')()))\"" }, "dependencies": { "vendored-greeting": "file:../../deps/vendored-greeting-1.0.0.tgz", "shout": "file:../../local/shout" } }

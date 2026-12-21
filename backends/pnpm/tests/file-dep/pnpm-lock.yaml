@@ -10,16 +10,24 @@ importers:
 
   apps/web:
     dependencies:
+      shout:
+        specifier: file:../../local/shout
+        version: file:local/shout
       vendored-greeting:
         specifier: file:../../deps/vendored-greeting-1.0.0.tgz
         version: file:deps/vendored-greeting-1.0.0.tgz
 
 packages:
 
+  shout@file:local/shout:
+    resolution: {directory: local/shout, type: directory}
+
   vendored-greeting@file:deps/vendored-greeting-1.0.0.tgz:
     resolution: {integrity: sha512-etHIt5Xa/roROcalStYjR3j6kCKzfMUEr9YWdSLtSaIKuS2ML8Un4O/YNbq1DxsFEeE7P/op9yp9rAGRSYpbAA==, tarball: file:deps/vendored-greeting-1.0.0.tgz}
     version: 1.0.0
 
 snapshots:
+
+  shout@file:local/shout: {}
 
   vendored-greeting@file:deps/vendored-greeting-1.0.0.tgz: {}

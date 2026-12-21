@@ -7,7 +7,8 @@
     apps = [ { name = "web"; path = "apps/web"; } ];
     nodejs = pkgs.nodejs_22;
   };
-  # An app depending on a tarball vendored in the repo (`file:` dep).
+  # An app depending on a tarball vendored in the repo and on a local
+  # directory (`file:` deps; pnpm injects the directory as a package).
   fileDep = backend.mkWorkspace {
     workspace = ./tests/file-dep;
     apps = [ { name = "web"; path = "apps/web"; } ];
@@ -15,7 +16,7 @@
   };
 in {
   file-dep = pkgs.runCommand "file-dep" {} ''
-    [ "$(cat ${fileDep.apps.web}/out.txt)" = "hello from a file: tarball" ]
+    [ "$(cat ${fileDep.apps.web}/out.txt)" = "HELLO FROM A FILE: TARBALL" ]
     touch $out
   '';
   workspace = pkgs.runCommand "workspace" {} ''

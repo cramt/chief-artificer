@@ -20,7 +20,15 @@
   patchedDeps = parsed.patchedDependencies or {};
 
   extractOne = key: spec: let
-    tarball = fetched.${key};
+    isDirectory = spec ? directory;
+    # An injected `file:` directory: the package is that workspace dir as it
+    # stands, minus its own node_modules (its deps come from its snapshot).
+    directorySrc = builtins.path {
+      path = workspaceSrc + "/${spec.directory}";
+      name = lib.strings.sanitizeDerivationName (baseNameOf spec.directory);
+      filter = path: _: baseNameOf path != "node_modules";
+    };
+    tarball = if isDirectory then null else fetched.${key};
     safeName = builtins.replaceStrings ["/"] ["+"] spec.name;
     patchInfo = patchedDeps.${key} or null;
     hasPatch = patchInfo != null;
@@ -34,7 +42,7 @@
     } else null;
   in runCommand (lib.strings.sanitizeDerivationName "pnpm-pkg-${safeName}-${spec.version}") {
     nativeBuildInputs = [ gnutar gzip nodejs ] ++ lib.optional hasPatch gitMinimal;
-    inherit tarball;
+    tarball = if isDirectory then "" else tarball;
     passthru = { inherit (spec) name version hasBin; };
   } (''
     mkdir -p $out
@@ -44,7 +52,9 @@
     # This flag holds dir perms until the end of extraction. We then chmod
     # `u+rwX` so we can read everything; the trailing `chmod -R a-w` makes
     # the output read-only the way Nix store outputs typically are.
-    tar -xzf $tarball --strip-components=1 -C $out --delay-directory-restore
+    ${if isDirectory
+      then "cp -r ${directorySrc}/. $out/"
+      else "tar -xzf $tarball --strip-components=1 -C $out --delay-directory-restore"}
     chmod -R u+rwX $out
 
     # pnpm marks every `bin` target executable at install time; tarballs

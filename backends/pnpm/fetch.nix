@@ -19,4 +19,5 @@
     hash = spec.integrity;
   };
 in
-  lib.mapAttrs fetchOne parsed.packages
+  # Injected directories come from the workspace itself; extract copies them.
+  lib.mapAttrs fetchOne (lib.filterAttrs (_: spec: !(spec ? directory)) parsed.packages)

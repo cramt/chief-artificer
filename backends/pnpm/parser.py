@@ -305,6 +305,21 @@ def main(lockfile_path: str, workspace_yaml_path: str | None = None) -> None:
         name, version, _peer = parsed
         resolution = (meta or {}).get("resolution") or {}
         integrity = resolution.get("integrity")
+        directory = resolution.get("directory")
+        if directory and not integrity:
+            # An injected `file:` directory dep: pnpm copies the dir into the
+            # virtual store and resolves its deps like any package's (its
+            # snapshot lists them). The source is the workspace, so there's
+            # nothing to fetch; extract copies it.
+            packages[f"{name}@{version}"] = {
+                "name": name,
+                "version": version,
+                "directory": directory,
+                "hasBin": bool((meta or {}).get("hasBin", False)),
+                "os": (meta or {}).get("os"),
+                "cpu": (meta or {}).get("cpu"),
+            }
+            continue
         if not integrity:
             # Git deps from older pnpm (and non-GitHub git hosts) carry only a
             # URL or repo+commit. No hash, so nothing to fetch content-addressed;
@@ -330,9 +345,9 @@ def main(lockfile_path: str, workspace_yaml_path: str | None = None) -> None:
             continue
         name, version, _peer = parsed
 
-        # A `file:` tarball (`file:deps/x.tgz`) is a locked package, with an
-        # integrity in `packages`; `file:` directories and link:/workspace:
-        # never have one, and are links into the workspace.
+        # A `file:` tarball (`file:deps/x.tgz`) or injected directory is a
+        # package, with a `packages` entry; link:/workspace: never have one,
+        # and are links into the workspace.
         if is_workspace_ref(version) and f"{name}@{version}" not in packages:
             # workspace package — caller resolves to a path on disk.
             workspace_packages.append(key)
