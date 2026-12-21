@@ -47,6 +47,19 @@
     tar -xzf $tarball --strip-components=1 -C $out --delay-directory-restore
     chmod -R u+rwX $out
 
+    # pnpm marks every `bin` target executable at install time; tarballs
+    # often ship them 0644 (RN's CLI does). Without this, a bin run directly
+    # (npx, a .bin link) fails with 126, and patchShebangs, which only
+    # touches executables, leaves its `#!/usr/bin/env node` unpatched too.
+    if [ -f $out/package.json ]; then
+      node -e '
+        const bin = require(process.argv[1]).bin;
+        for (const p of typeof bin === "string" ? [bin] : Object.values(bin || {})) console.log(p);
+      ' $out/package.json | while IFS= read -r b; do
+        [ -f "$out/$b" ] && chmod +x "$out/$b"
+      done
+    fi
+
     if command -v patchShebangs >/dev/null 2>&1; then
       patchShebangs $out
     fi

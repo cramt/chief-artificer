@@ -45,6 +45,52 @@ nix run .#my-app.lock
 - **`ANDROID_USER_HOME`** goes to a writable temp dir, since AGP writes its
   debug keystore and analytics state there.
 
+## React Native
+
+An RN app's Gradle build needs node_modules, so it runs inside the pnpm
+backend's app build. `mkGradleEnv` gives that build an offline `gradle`
+with the SDK baked in:
+
+```nix
+gradleEnv = artificer.android.mkGradleEnv {
+  src = ./android;                     # the Gradle root
+  sdk = { acceptAndroidSdkLicense = true; platforms = [ "37.0" ]; buildTools = [ "37.0.0" ]; ndk = [ "…" ]; cmake = [ "3.22.1" ]; };
+  tasks = [ "assembleRelease" ];
+  lockInputs = [ pkgs.nodejs_22 ];     # autolinking and bundling run node
+  reactNative.nodeModules = "../node_modules";
+};
+artificer.pnpm.mkWorkspace {
+  workspace = ./.;
+  apps = [ { name = "app"; path = "."; script = "build:android";   # cd android && gradle assembleRelease
+             distDir = "android/app/build/outputs/apk/release"; } ];
+  extraNativeBuildInputs = [ gradleEnv.offlineGradle ];
+}
+```
+
+`reactNative` covers what pnpm's store-backed node_modules breaks:
+
+- RN's Gradle plugin (an included build) and every autolinked library with an
+  `android/` dir are Gradle projects Gradle writes into. They get writable
+  copies before Gradle starts.
+- Metro only resolves files inside its watch folders, following symlinks
+  through its own file map. The backend exports
+  `ARTIFICER_METRO_WATCH_FOLDERS`: the compose farm, the hoist farm and every
+  cell of the app's closure. The app's `metro.config.js` has to add them:
+
+  ```js
+  watchFolders: (process.env.ARTIFICER_METRO_WATCH_FOLDERS ?? '').split('\n').filter(Boolean),
+  ```
+
+  Outside Nix it's unset, so nothing changes.
+
+With pnpm's isolated layout, the RN tooling looks for a few packages at the
+app root that are only there as direct dependencies. Add
+`@react-native/gradle-plugin`, `@react-native/codegen` and `hermes-compiler`
+(the version `react-native` pins) as devDependencies.
+
+[examples/react-native-hello](../../examples/react-native-hello) is the CLI
+template built this way: `nix build .#example-react-native-hello`.
+
 ## Limitations
 
 - **The debug keystore is generated per build**, so debug APK signatures

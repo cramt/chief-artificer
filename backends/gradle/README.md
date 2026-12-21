@@ -30,7 +30,8 @@ Any other attribute goes to `stdenv.mkDerivation` as is.
 | `gradle` | from `gradle/wrapper/gradle-wrapper.properties` | a Gradle derivation |
 | `jdk` | 21 for Gradle ≥ 8.5, else 17 | JDK Gradle runs on |
 | `repositories` | Maven Central, Google, Gradle Plugin Portal | tried in order per artifact |
-| `lockEnv` | `{}` | env vars for the lock script |
+| `gradleEnv` | `{}` | env vars for both the build and the lock script |
+| `javaToolchains` | JDK 17 and 21 | JDKs for `jvmToolchain(n)`; auto-download is off |
 
 `passthru` carries `gradle`, `repo` (the offline Maven repo), `artifacts`,
 `offlineGradle`, and `lock`.
@@ -59,12 +60,19 @@ because Gradle only records what those tasks resolved.
    builds) to that repo, and runs Gradle with `--offline`. Gradle still
    applies its own dependency verification against the same file.
 
-Two Gradle details matter here:
+Three Gradle details matter here:
 
 - Online, Gradle downloads a `.pom` only to find the "published with Gradle
   metadata" marker, then verifies just the `.module`. That `.pom` never reaches
   the lockfile, so the offline repos ask for `.module` first and fall back to
   `.pom`.
+- Module metadata can publish a file under a `url` other than its `name`
+  (okio 2.9.0's `okio-jvm-2.9.0.jar` is `okio-2.9.0.jar`). The lockfile
+  records the name, so the `.module` files, which are locked too, are read for
+  those renames and the file is fetched from, and placed at, its real path.
+- Online, Gradle downloads a missing `jvmToolchain(n)` JDK from foojay, which
+  the lockfile never records. Both the build and the lock step get Nix JDKs
+  (`javaToolchains`) with auto-download and auto-detect off.
 - An empty `pluginManagement { repositories {} }` means "the Plugin Portal
   implicitly". The init script declares it so it can be redirected.
 

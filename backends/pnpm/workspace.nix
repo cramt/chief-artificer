@@ -365,13 +365,21 @@
     importers = importersFor ([path] ++ extraImporters);
     existing = paths: filter builtins.pathExists (map (p:
       if p == "." then workspaceRoot else workspaceRoot + "/${p}") paths);
-    dropped = lib.concatMap (p: map (rel: "${p}/${rel}") (["node_modules"] ++ importerSrcExclude p)) importers
+    # importersFor leaves the root out (every build sets it up), so an app
+    # at the root (a single-package repo) would get only the root's regular
+    # files. When the root is what's built, its source is the whole dir;
+    # importers nested in it come along, as nesting does everywhere else.
+    rootBuilt = builtins.elem "." ([path] ++ extraImporters);
+    dropped = lib.concatMap (p: map (rel: "${p}/${rel}") (["node_modules"] ++ importerSrcExclude p))
+        (importers ++ lib.optional rootBuilt ".")
+      ++ lib.optional rootBuilt (lib.removePrefix "${toString workspaceRoot}/" (toString pnpmLockYaml))
       ++ exclude;
   in
     lib.fileset.toSource {
       root = workspaceRoot;
       fileset = lib.fileset.difference
-        (lib.fileset.unions (existing (importers ++ include) ++ filter builtins.pathExists rootEntries))
+        (lib.fileset.unions (existing (importers ++ include ++ lib.optional rootBuilt ".")
+          ++ filter builtins.pathExists rootEntries))
         (lib.fileset.unions (existing dropped));
     };
 

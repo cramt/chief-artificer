@@ -72,7 +72,36 @@
     preamble ? "",
     # Extra tools the lock step needs on PATH (node, for RN autolinking).
     lockInputs ? [],
+    # JDKs Gradle may pick for `jvmToolchain(n)`. Online, Gradle downloads a
+    # missing one from foojay, which the lockfile never records, so the lock
+    # would pass and the offline build fail. Both get exactly these instead,
+    # with auto-download off.
+    javaToolchains ? [ pkgs.jdk17 pkgs.jdk21 ],
+    # Paths (relative to the Gradle root) that Gradle writes into but that
+    # may be read-only store paths at build time: an includeBuild out of
+    # node_modules, say. Each is replaced with a writable copy first.
+    writableDirs ? [],
   }: let
+    # `artificerMakeWritable <dir>` is defined for every preamble, so a
+    # backend building on this one (android's React Native support) can use
+    # it on paths it only learns at build time.
+    materialize = ''
+      artificerMakeWritable() {
+        if [ -e "$1" ] && [ ! -w "$(realpath "$1")" ]; then
+          local tmp
+          tmp=$(mktemp -d)
+          cp -rL --no-preserve=mode "$1"/. "$tmp"
+          rm -rf "$1"
+          mv "$tmp" "$1"
+        fi
+      }
+    '' + lib.concatMapStrings (d: "artificerMakeWritable ${lib.escapeShellArg d}\n") writableDirs;
+    toolchainFlags = [
+      "-Porg.gradle.java.installations.auto-download=false"
+      "-Porg.gradle.java.installations.auto-detect=false"
+      "-Porg.gradle.java.installations.paths=${lib.concatMapStringsSep "," (j: j.home or "${j}") javaToolchains}"
+    ];
+    flags' = toolchainFlags ++ flags;
     artifacts =
       if builtins.pathExists verificationMetadata
       then lockfile verificationMetadata
@@ -83,10 +112,16 @@
         '';
     repo = repoLib.mkRepo { inherit artifacts repositories; };
   in {
-    inherit gradle repo artifacts tasks flags env;
-    offlineGradle = mkOfflineGradle { inherit gradle repo flags env preamble; };
+    inherit gradle repo artifacts tasks env;
+    flags = flags';
+    offlineGradle = mkOfflineGradle {
+      inherit gradle repo env;
+      flags = flags';
+      preamble = materialize + preamble;
+    };
     lock = mkLockScript {
-      inherit gradle tasks flags env;
+      inherit gradle tasks env;
+      flags = flags';
       runtimeInputs = lockInputs;
     };
   };
