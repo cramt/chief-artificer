@@ -26,20 +26,20 @@ jobs:
           persist-credentials: true
 
       - name: Run update script
-        run: node scripts/update-pnpm-versions.mjs
+        run: node backends/pnpm/scripts/update-versions.mjs
 
       - name: Commit and push if changed
         run: |
-          if git diff --quiet -- pnpm-versions.json pnpm-exe-versions.json; then
+          if git diff --quiet -- backends/pnpm/data; then
             echo "no new pnpm versions"
             exit 0
           fi
 
-          added="$(git diff --unified=0 -- pnpm-versions.json pnpm-exe-versions.json \
+          added="$(git diff --unified=0 -- backends/pnpm/data \
             | grep -E '^\+\s*"' | wc -l)"
 
           git config user.name  "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add pnpm-versions.json pnpm-exe-versions.json
+          git add backends/pnpm/data
           git commit -m "chore: refresh pnpm-versions.json (+${added} versions)"
           git push origin HEAD:main

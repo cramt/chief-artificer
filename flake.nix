@@ -1,46 +1,30 @@
 {
-  description = "pnpm2nix-cramt — pure-Nix pnpm-lock.yaml v9 to per-package node_modules";
+  description = "chief-artificer: lockfile-to-Nix builders, one backend per ecosystem";
 
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixpkgs-unstable";
     flake-utils.url = "github:numtide/flake-utils";
   };
 
-  outputs = { self, nixpkgs, flake-utils }:
+  outputs = { self, nixpkgs, flake-utils }: let
+    backends = import ./backends;
+
+    mkLib = pkgs: builtins.mapAttrs (_: dir: import dir { inherit pkgs; }) backends;
+  in
     flake-utils.lib.eachDefaultSystem (system: let
       pkgs = nixpkgs.legacyPackages.${system};
-      lib = import ./lib { inherit pkgs; };
     in {
-      lib = lib;
+      lib = mkLib pkgs;
 
-      checks = {
-        split-irreversible-deletes = pkgs.runCommand "split-irreversible-deletes" {} ''
-          bash ${./tests/split-irreversible-deletes/run.sh} \
-            ${./lib/split-irreversible-deletes.awk} ${./tests/split-irreversible-deletes}
-          touch $out
-        '';
-        patched-dependencies = pkgs.runCommand "patched-dependencies" {
-          nativeBuildInputs = [ (pkgs.python3.withPackages (ps: [ ps.pyyaml ])) ];
-        } ''
-          python3 ${./tests/patched-dependencies/test_resolve.py} ${./lib/parser.py}
-          touch $out
-        '';
-        url-deps = pkgs.runCommand "url-deps" {
-          nativeBuildInputs = [ (pkgs.python3.withPackages (ps: [ ps.pyyaml ])) pkgs.jq ];
-        } ''
-          bash ${./tests/url-deps/run.sh} ${./lib/parser.py} ${./tests/url-deps}
-          touch $out
-        '';
-      };
-
-      packages = {
-        # Surfaced for dev convenience: build the example workspace.
-        # Run with `nix build .#example-foo` etc.
-      };
+      checks = builtins.foldl' (acc: name:
+        acc // nixpkgs.lib.mapAttrs' (check: drv: {
+          name = "${name}-${check}";
+          value = drv;
+        }) (import (backends.${name} + "/checks.nix") { inherit pkgs; })
+      ) {} (builtins.attrNames backends);
     }) // {
-      # Overlay form for downstream flakes that prefer the nixpkgs convention.
       overlays.default = final: prev: {
-        pnpm2nix-cramt = import ./lib { pkgs = final; };
+        chief-artificer = mkLib final;
       };
     };
 }

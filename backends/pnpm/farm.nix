@@ -96,7 +96,7 @@ let
       snap = nonWorkspaceSnapshots.${key};
       enc = encodeKey key;
       drv = extracted.${snap.package}
-        or (throw "pnpm2nix: snapshot references unknown package '${snap.package}' (missing integrity?)");
+        or (throw "chief-artificer/pnpm: snapshot references unknown package '${snap.package}' (missing integrity?)");
 
       # Only link deps that resolve to another non-workspace snapshot.
       # Workspace deps are wired up by the importer layer.

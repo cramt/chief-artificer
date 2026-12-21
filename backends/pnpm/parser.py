@@ -262,8 +262,8 @@ def resolve_patched_dependencies(
             exact[f"{name}@{version}"] = spec
         else:
             sys.exit(
-                f"pnpm2nix: patchedDependencies key {patch_key!r} uses a version range, "
-                "which pnpm2nix does not resolve yet; use a bare name or an exact version"
+                f"chief-artificer/pnpm: patchedDependencies key {patch_key!r} uses a version range, "
+                "which chief-artificer does not resolve yet; use a bare name or an exact version"
             )
 
     resolved: dict[str, dict] = {}
@@ -278,7 +278,7 @@ def resolve_patched_dependencies(
 
     unused = sorted((set(exact) | set(by_name)) - used)
     if unused:
-        sys.exit(f"pnpm2nix: patchedDependencies match no locked package: {unused}")
+        sys.exit(f"chief-artificer/pnpm: patchedDependencies match no locked package: {unused}")
     return resolved
 
 
@@ -348,7 +348,7 @@ def main(lockfile_path: str, workspace_yaml_path: str | None = None) -> None:
             # Leaving it out would drop the dep silently and surface much
             # later as a runtime module-not-found.
             raise SystemExit(
-                f"pnpm2nix: git/URL dependency {key!r} has no integrity hash "
+                f"chief-artificer/pnpm: git/URL dependency {key!r} has no integrity hash "
                 f"in pnpm-lock.yaml, so it can't be fetched content-addressed. "
                 f"pnpm 12 records one for GitHub and tarball deps: re-run "
                 f"`pnpm install` with it to refresh the lockfile."

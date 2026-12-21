@@ -1,4 +1,4 @@
-# pnpm2nix — Improvement Backlog
+# chief-artificer — pnpm backend: improvement backlog
 
 Profiled against a rezip monorepo checkout (3,162 packages, 3,179 snapshots,
 29 importers, 10 dep cycles). Benchmarks on ext4 (no reflinks), warm

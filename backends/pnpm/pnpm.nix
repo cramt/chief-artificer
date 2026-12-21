@@ -2,11 +2,11 @@
 # from a workspace's `package.json` "packageManager" field.
 #
 # Source for pnpm < 12: the npm tarball (cross-platform, ~3MB), SRI hash from
-# ../pnpm-versions.json.
+# ./data/pnpm-versions.json.
 # Source for pnpm >= 12: the prebuilt `@pnpm/exe.<target>` native binary, SRI
-# hash from ../pnpm-exe-versions.json. pnpm 12's `pnpm` tarball is only a
+# hash from ./data/pnpm-exe-versions.json. pnpm 12's `pnpm` tarball is only a
 # wrapper that downloads that binary on first run, which the sandbox forbids.
-# Both files are maintained by scripts/update-pnpm-versions.mjs.
+# Both files are maintained by scripts/update-versions.mjs.
 {
   lib,
   stdenv,
@@ -14,9 +14,9 @@
   makeWrapper,
   nodejs,
 }: let
-  versionsFile = ../pnpm-versions.json;
+  versionsFile = ./data/pnpm-versions.json;
   versions = builtins.fromJSON (builtins.readFile versionsFile);
-  exeVersions = builtins.fromJSON (builtins.readFile ../pnpm-exe-versions.json);
+  exeVersions = builtins.fromJSON (builtins.readFile ./data/pnpm-exe-versions.json);
 
   isNative = version: lib.versionAtLeast version "12";
 
@@ -30,7 +30,7 @@
   hostSystem = stdenv.hostPlatform.system;
   exeTarget =
     exeTargets.${hostSystem}
-      or (throw "pnpm2nix: no prebuilt pnpm >= 12 binary mapped for ${hostSystem}");
+      or (throw "chief-artificer/pnpm: no prebuilt pnpm >= 12 binary mapped for ${hostSystem}");
 
   # Parse "pnpm@10.5.2" or "pnpm@10.5.2+sha512.<base64>" → { name; version; }.
   # Returns null if the field is missing or doesn't match.
@@ -146,14 +146,14 @@
     if pm == null
     then
       throw ''
-        pnpm2nix: workspace package.json is missing a "packageManager" field.
+        chief-artificer/pnpm: workspace package.json is missing a "packageManager" field.
         Add one like:
           "packageManager": "pnpm@10.5.2"
       ''
     else if pm.name != "pnpm"
     then
       throw ''
-        pnpm2nix: packageManager is "${pm.name}@${pm.version}", expected pnpm.
+        chief-artificer/pnpm: packageManager is "${pm.name}@${pm.version}", expected pnpm.
       ''
     else let
       hashes =
@@ -170,9 +170,9 @@
       if hashes.hash == null
       then
         throw ''
-          pnpm2nix: pnpm version "${pm.version}" is not in ${hashes.file}.
+          chief-artificer/pnpm: pnpm version "${pm.version}" is not in ${hashes.file}.
           Refresh the version list:
-            node scripts/update-pnpm-versions.mjs
+            node backends/pnpm/scripts/update-versions.mjs
         ''
       else
         mkPnpm {

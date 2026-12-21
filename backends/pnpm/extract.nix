@@ -53,7 +53,7 @@
   '' + lib.optionalString hasPatch ''
 
     # Apply pnpm patch for ${key}
-    echo "pnpm2nix: applying patch ${patchInfo.path} to ${key}"
+    echo "chief-artificer/pnpm: applying patch ${patchInfo.path} to ${key}"
     cd $out
 
     # pnpm records a deleted file the way `git diff --irreversible-delete`

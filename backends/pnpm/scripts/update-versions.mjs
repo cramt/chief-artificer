@@ -21,10 +21,10 @@ import { readFileSync, writeFileSync, existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 
-const repoRoot = join(dirname(fileURLToPath(import.meta.url)), "..");
+const dataDir = join(dirname(fileURLToPath(import.meta.url)), "..", "data");
 const registry = process.env.PNPM_REGISTRY_URL ?? "https://registry.npmjs.org";
 
-// Only the targets lib/pnpm.nix maps a Nix system to. musl on linux because
+// Only the targets backends/pnpm/pnpm.nix maps a Nix system to. musl on linux because
 // those builds are static, so they run on NixOS without patchelf.
 const EXE_TARGETS = [
   "linux-x64-musl",
@@ -77,7 +77,7 @@ const writeJson = (file, obj, oldCount) => {
 // Merges prefer existing entries (immutable; npm tarballs don't change) and
 // add any newly-published versions.
 
-const wrapperFile = join(repoRoot, "pnpm-versions.json");
+const wrapperFile = join(dataDir, "pnpm-versions.json");
 const wrapperExisting = readJson(wrapperFile);
 writeJson(
   wrapperFile,
@@ -85,7 +85,7 @@ writeJson(
   Object.keys(wrapperExisting).length,
 );
 
-const exeFile = join(repoRoot, "pnpm-exe-versions.json");
+const exeFile = join(dataDir, "pnpm-exe-versions.json");
 const exeExisting = readJson(exeFile);
 const exeFresh = {};
 for (const target of EXE_TARGETS) {

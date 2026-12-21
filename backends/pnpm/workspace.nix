@@ -1,4 +1,4 @@
-# mkPnpmWorkspace — top-level entry point for building pnpm monorepo apps in Nix.
+# mkWorkspace (pnpm backend) — top-level entry point for building pnpm monorepo apps in Nix.
 #
 # Pipeline:
 #   lockfile → platform filter → fetch → extract → farm (cells) → node_modules → app builds
@@ -59,7 +59,7 @@
   workspaceRoot = toPath workspace;
 
   # Resolution order:
-  #   1. explicit `pnpm` arg to mkPnpmWorkspace
+  #   1. explicit `pnpm` arg to mkWorkspace
   #   2. derive from the workspace's package.json "packageManager" field
   resolvedPnpm =
     if pnpm != null
@@ -562,7 +562,7 @@
         # pnpm exits 0 on "No projects matched the filters", so an importer
         # missing from src would otherwise build nothing and look green.
         if [ ! -f "${build.path}/package.json" ]; then
-          echo "pnpm2nix: ${build.path}/package.json is not in this build's src" >&2
+          echo "chief-artificer/pnpm: ${build.path}/package.json is not in this build's src" >&2
           exit 1
         fi
         pnpm --filter ./${build.path} run ${build.script}

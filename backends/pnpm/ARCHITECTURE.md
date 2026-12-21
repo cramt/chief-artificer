@@ -1,4 +1,4 @@
-# pnpm2nix Architecture
+# pnpm backend architecture
 
 Pure-Nix reconstruction of pnpm's `node_modules/.pnpm` layout from a
 `pnpm-lock.yaml` v9 lockfile. Produces per-app build derivations for
@@ -222,7 +222,7 @@ can't order them either. Opt out with `prepareWorkspacePackages = false`.
 
 ## Lockfile Schema
 
-The Python parser (`lib/parser.py`) converts `pnpm-lock.yaml` v9 into:
+The Python parser (`parser.py`) converts `pnpm-lock.yaml` v9 into:
 
 ```json
 {
@@ -254,7 +254,7 @@ The Python parser (`lib/parser.py`) converts `pnpm-lock.yaml` v9 into:
 tarball is unpacked. pnpm writes those patch files the way `git diff
 --irreversible-delete` does — a deleted file is a bare header with no
 hunk body — and `git apply` refuses that form outright ("removal patch
-leaves file contents"). `lib/split-irreversible-deletes.awk` peels those
+leaves file contents"). `split-irreversible-deletes.awk` peels those
 sections off so the file can be unlinked directly and `git apply` gets
 only what it can handle.
 
@@ -266,7 +266,7 @@ different dependency graphs.
 ## Key Encoding
 
 Snapshot keys can be very long (e.g., 953 chars for deck.gl with deep
-peer nesting). `lib/encode.nix` mirrors pnpm's `depPathToFilename`:
+peer nesting). `encode.nix` mirrors pnpm's `depPathToFilename`:
 
 - Replace path-illegal characters (`/ : * ? " < > | \`) with `+`
 - If result exceeds 120 chars: truncate to 93 chars + `_` + 26-char
@@ -276,10 +276,10 @@ This encoding is used as the directory name under `.pnpm/` and inside cells.
 
 ## API
 
-### `mkPnpmWorkspace`
+### `pnpm.mkWorkspace`
 
 ```nix
-pnpm2nix.mkPnpmWorkspace {
+artificer.pnpm.mkWorkspace {
   workspace = ./.;               # path to monorepo root
   apps = [                       # list of apps to build
     { name = "foo"; path = "apps/foo"; }
@@ -314,11 +314,11 @@ Returns:
 For non-workspace use or debugging:
 
 ```nix
-pnpm2nix.lockfile  # pnpmLockYaml → parsed
-pnpm2nix.fetch     # parsed → fetched
-pnpm2nix.extract   # parsed → fetched → workspaceSrc → extracted
-pnpm2nix.farm      # parsed → extracted → { cells, compose, composeFor, closureFor, ... }
-pnpm2nix.nodeModules  # parsed → farmLib → { mkImporterNodeModules, ... }
+artificer.pnpm.lockfile     # pnpmLockYaml → parsed
+artificer.pnpm.fetch        # parsed → fetched
+artificer.pnpm.extract      # parsed → fetched → workspaceSrc → extracted
+artificer.pnpm.farm         # parsed → extracted → { cells, compose, composeFor, closureFor, ... }
+artificer.pnpm.nodeModules  # parsed → farmLib → { mkImporterNodeModules, ... }
 ```
 
 ## Known Limitations
