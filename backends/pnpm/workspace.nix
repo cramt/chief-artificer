@@ -364,8 +364,10 @@
     exclude ? [],
   }: let
     importers = importersFor ([path] ++ extraImporters);
+    # Importer paths come out of the parsed lockfile, which carries the
+    # context of a store-path workspace; they're relative names here.
     existing = paths: filter builtins.pathExists (map (p:
-      if p == "." then workspaceRoot else workspaceRoot + "/${p}") paths);
+      if p == "." then workspaceRoot else workspaceRoot + "/${builtins.unsafeDiscardStringContext p}") paths);
     # importersFor leaves the root out (every build sets it up), so an app
     # at the root (a single-package repo) would get only the root's regular
     # files. When the root is what's built, its source is the whole dir;

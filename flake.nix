@@ -21,13 +21,16 @@
       # Full builds of the examples. Not checks: the RN one compiles native
       # code for two ABIs, too slow for every `nix flake check`.
       packages = nixpkgs.lib.optionalAttrs (system == "x86_64-linux") {
-        example-react-native-hello = reactNativeHello.apk;
+        example-react-native-hello = reactNativeHello;
       };
       apps = nixpkgs.lib.optionalAttrs (system == "x86_64-linux") {
-        # Run from examples/react-native-hello/android after changing deps.
+        # Run from the repo root after changing the app's native deps.
         example-react-native-hello-lock = {
           type = "app";
-          program = "${reactNativeHello.gradleEnv.lock}/bin/gradle-lock";
+          program = "${pkgs.writeShellScript "example-react-native-hello-lock" ''
+            exec ${reactNativeHello.lock}/bin/react-native-hello-lock \
+              examples/react-native-hello/android/gradle/verification-metadata.xml "$@"
+          ''}";
         };
       };
 

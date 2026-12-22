@@ -47,39 +47,11 @@ nix run .#my-app.lock
 
 ## React Native
 
-An RN app's Gradle build needs node_modules, so it runs inside the pnpm
-backend's app build. `mkGradleEnv` gives that build an offline `gradle`
-with the SDK baked in:
-
-```nix
-gradleEnv = artificer.android.mkGradleEnv {
-  src = ./android;                     # the Gradle root
-  sdk = { acceptAndroidSdkLicense = true; platforms = [ "37.0" ]; buildTools = [ "37.0.0" ]; ndk = [ "…" ]; cmake = [ "3.22.1" ]; };
-  tasks = [ "assembleRelease" ];
-  lockInputs = [ pkgs.nodejs_22 ];     # autolinking and bundling run node
-};
-artificer.pnpm.mkWorkspace {
-  workspace = ./.;
-  apps = [ { name = "app"; path = "."; script = "build:android";   # cd android && gradle assembleRelease
-             distDir = "android/app/build/outputs/apk/release";
-             materializeNodeModules = true; } ];
-  extraNativeBuildInputs = [ gradleEnv.offlineGradle ];
-}
-```
-
-`materializeNodeModules = true` (a pnpm backend app option) gives the build a
-real, writable `node_modules/.pnpm`. RN needs it: Gradle builds RN's plugin
-and every autolinked library in place, and Metro only indexes files inside
-the project, while pnpm's store-backed node_modules are read-only and live
-in the store.
-
-With pnpm's isolated layout, the RN tooling looks for a few packages at the
-app root that are only there as direct dependencies. Add
-`@react-native/gradle-plugin`, `@react-native/codegen` and `hermes-compiler`
-(the version `react-native` pins) as devDependencies.
-
-[examples/react-native-hello](../../examples/react-native-hello) is the CLI
-template built this way: `nix build .#example-react-native-hello`.
+Use the [react-native](../react-native/README.md) backend, which builds on
+`mkGradleEnv` and keeps JS edits from rebuilding the native app.
+`mkGradleEnv` is the piece to use directly for any other build whose Gradle
+has to run inside another derivation: it gives that derivation an offline
+`gradle` with the SDK baked in (`offlineGradle`) and a `lock` script.
 
 ## Limitations
 

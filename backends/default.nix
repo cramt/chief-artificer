@@ -6,4 +6,5 @@
   android = ./android;
   gradle = ./gradle;
   pnpm = ./pnpm;
+  react-native = ./react-native;
 }

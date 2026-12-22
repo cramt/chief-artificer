@@ -26,11 +26,13 @@ Named after Urza, Chief Artificer.
 | `pnpm` | `pnpm-lock.yaml` v9 (pnpm 9–12) | `pnpm.mkWorkspace` | [backends/pnpm](backends/pnpm/README.md) |
 | `gradle` | `gradle/verification-metadata.xml` | `gradle.mkProject` | [backends/gradle](backends/gradle/README.md) |
 | `android` | same as gradle, plus an SDK | `android.mkApp` | [backends/android](backends/android/README.md) |
+| `react-native` | pnpm's and gradle's, together | `react-native.mkAndroidApp` | [backends/react-native](backends/react-native/README.md) |
 
 ## Examples
 
 `examples/react-native-hello` is the React Native CLI template (RN 0.89),
-built into a release APK by the pnpm and android backends together, offline:
+built into a release APK by the react-native backend, offline. An `App.tsx`
+edit rebuilds the JS bundle, not the native app:
 
 ```bash
 nix build .#example-react-native-hello
