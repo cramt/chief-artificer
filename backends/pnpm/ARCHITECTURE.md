@@ -266,11 +266,17 @@ different dependency graphs.
 ## Key Encoding
 
 Snapshot keys can be very long (e.g., 953 chars for deck.gl with deep
-peer nesting). `encode.nix` mirrors pnpm's `depPathToFilename`:
+peer nesting). `encode.nix` is pnpm's `depPathToFilename` (pnpm 10 and
+11), so `.pnpm/` names match a real install's. Tools bake those names into
+their output (Metro names assets after their node_modules path):
 
-- Replace path-illegal characters (`/ : * ? " < > | \`) with `+`
-- If result exceeds 120 chars: truncate to 93 chars + `_` + 26-char
-  sha256 prefix
+- Replace path-illegal characters (`\ / : * ? " < > | #`) with `+`
+- Flatten peers: drop a trailing `)`, turn `)(`, `(` and `)` into `_`
+- If the result exceeds 120 chars or has uppercase letters: truncate to 87
+  chars + `_` + the first 32 hex chars of its sha256
+
+`checks.pnpm-encode` compares it against names real pnpm gave
+(`tests/encode`).
 
 This encoding is used as the directory name under `.pnpm/` and inside cells.
 

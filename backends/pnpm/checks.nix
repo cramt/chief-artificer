@@ -40,4 +40,15 @@ in {
     bash ${./tests/url-deps/run.sh} ${./parser.py} ${./tests/url-deps}
     touch $out
   '';
+  # Names real pnpm (11.27's depPathToFilename) gives these keys. tests/encode
+  # holds the script that produced them, to rerun against a newer pnpm.
+  encode = let
+    inherit (pkgs.callPackage ./encode.nix {}) encodeKey;
+    vectors = builtins.fromJSON (builtins.readFile ./tests/encode/vectors.json);
+    wrong = builtins.filter (v: encodeKey (builtins.elemAt v 0) != builtins.elemAt v 1) vectors;
+  in
+    pkgs.runCommand "encode" {} (
+      if wrong == [] then "touch $out"
+      else "echo ${pkgs.lib.escapeShellArg (builtins.toJSON (map (v: v ++ [ (encodeKey (builtins.elemAt v 0)) ]) wrong))} >&2; exit 1"
+    );
 }

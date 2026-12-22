@@ -1,27 +1,36 @@
 { lib }: let
-  # Match pnpm's depPathToFilename behavior closely enough that two snapshots
-  # producing relative symlinks at <key>/.pnpm/../<encodeKey depKey> agree on
-  # what the dep directory is named. We don't need to match pnpm's exact hash
-  # output (we never share these dirs with a real pnpm install) — only need
-  # determinism and uniqueness.
+  # pnpm's depPathToFilename (pnpm 10 and 11, @pnpm/dependency-path), so a
+  # .pnpm/<dir> here has the name a real `pnpm install` gives it. Tools bake
+  # those names into their output: Metro names every asset it copies out of
+  # node_modules after its path, so a mismatch shows up as different files in
+  # an APK than the same app built by pnpm itself.
   #
-  # pnpm's rule: replace path-illegal chars with `+`, and if the result exceeds
-  # MAX_LENGTH (120 in recent pnpm), truncate to (MAX_LENGTH - 27) and append
-  # `_<26-char-hash>`. We mirror that, using a sha256 hex prefix instead of
-  # base32 for portability.
+  # virtualStoreDirMaxLength's default off Windows; past it (or with any
+  # uppercase, which case-insensitive filesystems would fold), the name is cut
+  # and suffixed with 32 hex chars of its sha256.
   maxLength = 120;
-  hashLen = 26;
-  truncTo = maxLength - hashLen - 1;  # 93
 
-  sanitize = key: builtins.replaceStrings
-    [ "/" ":" "*" "?" "\"" "<" ">" "|" "\\" "$" ]
-    [ "+" "+" "+" "+" "+" "+" "+" "+" "+" "+" ]
-    key;
+  unescape = key: let
+    k = lib.removePrefix "/" key;
+  in
+    if lib.hasPrefix "file:" key
+    then builtins.replaceStrings [ ":" ] [ "+" ] key
+    else k;
+
+  sanitize = builtins.replaceStrings
+    [ "\\" "/" ":" "*" "?" "\"" "<" ">" "|" "#" ]
+    [ "+" "+" "+" "+" "+" "+" "+" "+" "+" "+" ];
+
+  # `a(b)(c)` → `a_b_c`: the trailing `)` goes, `)(`, `(` and `)` become `_`.
+  flattenPeers = s:
+    if lib.hasInfix "(" s
+    then builtins.replaceStrings [ ")(" "(" ")" ] [ "_" "_" "_" ] (lib.removeSuffix ")" s)
+    else s;
 in {
   encodeKey = key: let
-    s = sanitize key;
+    s = flattenPeers (sanitize (unescape key));
   in
-    if builtins.stringLength s <= maxLength
-    then s
-    else "${builtins.substring 0 truncTo s}_${builtins.substring 0 hashLen (builtins.hashString "sha256" s)}";
+    if builtins.stringLength s > maxLength || (s != lib.toLower s && !lib.hasPrefix "file+" s)
+    then "${builtins.substring 0 (maxLength - 33) s}_${builtins.substring 0 32 (builtins.hashString "sha256" s)}"
+    else s;
 }
