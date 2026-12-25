@@ -7,8 +7,8 @@
 # Before timing anything, every variant is built once unsalted, so fetches,
 # the toolchain and protobuf are already on the machine and no variant pays
 # for them. Each round then runs every variant (the order rotating per
-# round) with a fresh salt, cold, followed by its `edit` rebuild on that same
-# salt. CPU seconds come from the machine's /proc/stat, so they need `ssh
+# round) with a fresh salt of its own, cold, followed by its `edit` rebuild
+# on that same salt. CPU seconds come from the machine's /proc/stat, so they need `ssh
 # <host>` to work and the machine to be otherwise idle. Without it they're
 # "-".
 # Results: one TSV line per build, on stdout and in results/<host>.tsv.
@@ -62,9 +62,12 @@ for v in "${variants[@]}"; do build "$v" warmup false; done
 printf 'host\tvariant\tkind\trc\twall_s\tcpu_s\n'
 n=${#variants[@]}
 for ((r = 0; r < rounds; r++)); do
-  salt="bench-$(date +%s)-$r"
   for ((i = 0; i < n; i++)); do
     v=${variants[(i + r) % n]}
+    # one salt per variant: variants share derivations (shim and
+    # shim-splitall's split crates are the same ones), and a shared salt
+    # would let a later one reuse an earlier one's builds
+    salt="bench-$(date +%s)-$r-$v"
     timed "$v" "$salt" false
     timed "$v" "$salt" true
   done
