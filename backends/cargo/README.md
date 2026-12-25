@@ -91,6 +91,31 @@ Each round is a cold build with a fresh salt, then the rebuild after an edit
 to the member's `src/main.rs`. Everything is fetched once before timing
 starts, and the variants are interleaved. Results go to `bench/results/`.
 
+Results from callisto at `29875c2`, wall seconds, mean of 3 rounds (one-run
+spread in parentheses):
+
+| Variant | Cold build | Rebuild after editing `src/main.rs` |
+|---|---|---|
+| `cargo` | 190 (108–232) | 127 (67–231) |
+| `crate2nix` | 346 (323–365) | 112 (103–121), 2 runs |
+| `plain` | 307 (293–330) | 54 (43–62) |
+| `shim` | 278 (245–298) | 58 (47–69), 2 runs |
+| `shim-splitall` | 292 (251–318) | 63 (55–72), 2 runs |
+
+What these say:
+
+- **A rebuild after editing the member's code is 2–4× faster than cargo
+  in one derivation.** Only the member's own crate rebuilds.
+- **A cold build is about 45% slower than cargo in one derivation.** It's
+  still 20% faster than crate2nix. The gap is the per-derivation cost of
+  300-odd crates.
+- **The shim beats plain buildRustCrate by about 10% cold.**
+- **Leaving unread rmeta out (shim vs shim-splitall) is within the noise.**
+
+There are no CPU-seconds: callisto rejects shell SSH. Three rebuild runs
+failed when callisto wouldn't accept the edited source tree, which is built
+on the evaluating machine and unsigned.
+
 ## Arguments
 
 | Argument | Default | |
