@@ -67,6 +67,7 @@ let
       builds = import ./build.nix { inherit lib; } {
         pkgs = pkgs';
         inherit graph manifests resolver buildRustCrateForPkgs;
+        pipelining = pipeline != null;
         profile = import ./profile.nix { inherit lib; } {
           inherit rootManifest;
           name = profile;

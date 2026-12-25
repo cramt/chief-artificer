@@ -69,6 +69,28 @@ it. You pick it:
 The pipelined builders are triskaidekaphile's `nix/pipeline`, a fork of
 `buildRustCrate`.
 
+A library is split into `rmeta` and `rlib` only if another library compiles
+against it. A library that only binaries, proc-macros or build scripts use is
+linked by all of them. So it is built in one stage (`pipelined = false`),
+which saves the shim a second analysis in front of its rlib. It still
+compiles against its own dependencies' `rmeta`. In triskaidekaphile's graph,
+16 libraries are built this way, besides the proc-macros.
+
+## Benchmark
+
+`bench/run.sh <host> <rounds>` builds triskaidekaphile (pinned) five ways on
+one machine's store:
+
+- `cargo`: `buildRustPackage`
+- `crate2nix`: crate2nix plus `buildRustCrate`
+- `plain`
+- `shim`
+- `shim-splitall`: the shim without the rule above
+
+Each round is a cold build with a fresh salt, then the rebuild after an edit
+to the member's `src/main.rs`. Everything is fetched once before timing
+starts, and the variants are interleaved. Results go to `bench/results/`.
+
 ## Arguments
 
 | Argument | Default | |

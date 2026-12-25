@@ -11,6 +11,8 @@
   # (pkgs for the target, pkgs.buildPackages for the host)
   buildRustCrateForPkgs,
   isActive,
+  # whether the builder takes `pipelined = false` (the pipelined fork)
+  pipelining ? false,
 }:
 let
   cleanPath = import ./src.nix { inherit lib; };
@@ -86,6 +88,26 @@ let
           }) (childrenOf u.id u.kind);
       };
 
+      # Units whose rmeta some compile reads: normal dependencies of a
+      # library (not a proc-macro, cdylib or the like, and not the root,
+      # which carries its binaries). Everything else that uses a library
+      # links it (binaries, proc-macros, build scripts), so for the rest an
+      # rmeta stage would only put a second analysis in front of the rlib.
+      # Such a library is built in one stage (`pipelined = false`) and still
+      # compiles against its own dependencies' metadata.
+      rootKey = unitName id "target";
+      readsRmeta = u: u.key != rootKey && !graph.${u.id}.procMacro && lib.all (t: t == "lib" || t == "rlib") graph.${u.id}.crateType;
+      rmetaRead = lib.listToAttrs (
+        lib.concatMap (
+          u:
+          lib.optionals (readsRmeta u) (
+            map (c: lib.nameValuePair (unitName c.e.pkgId c.kind) true) (
+              builtins.filter (c: c.e.kind == "normal") (childrenOf u.id u.kind)
+            )
+          )
+        ) reachable
+      );
+
       mkUnit =
         {
           id,
@@ -129,6 +151,7 @@ let
           // lib.optionalAttrs (p.build != null) { inherit (p) build; }
           // lib.optionalAttrs (p.links != null) { inherit (p) links; }
           // lib.optionalAttrs (p.description != null) { inherit (p) description; }
+          // lib.optionalAttrs (pipelining && !root && !(rmetaRead ? ${unitName id kind})) { pipelined = false; }
         );
 
       units = lib.listToAttrs (map (u: lib.nameValuePair u.key (mkUnit { inherit (u) id kind; })) reachable);
