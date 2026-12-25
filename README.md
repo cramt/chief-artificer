@@ -23,6 +23,7 @@ Named after Urza, Chief Artificer.
 
 | Backend | Input | Entry point | Docs |
 |---|---|---|---|
+| `cargo` | `Cargo.lock` v3/v4 | `cargo.mkWorkspace` | [backends/cargo](backends/cargo/README.md) |
 | `pnpm` | `pnpm-lock.yaml` v9 (pnpm 9–12) | `pnpm.mkWorkspace` | [backends/pnpm](backends/pnpm/README.md) |
 | `gradle` | `gradle/verification-metadata.xml` | `gradle.mkProject` | [backends/gradle](backends/gradle/README.md) |
 | `android` | same as gradle, plus an SDK | `android.mkApp` | [backends/android](backends/android/README.md) |

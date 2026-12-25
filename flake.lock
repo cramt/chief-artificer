@@ -37,7 +37,8 @@
     "root": {
       "inputs": {
         "flake-utils": "flake-utils",
-        "nixpkgs": "nixpkgs"
+        "nixpkgs": "nixpkgs",
+        "triskaidekaphile": "triskaidekaphile"
       }
     },
     "systems": {
@@ -52,6 +53,26 @@
       "original": {
         "owner": "nix-systems",
         "repo": "default",
+        "type": "github"
+      }
+    },
+    "triskaidekaphile": {
+      "inputs": {
+        "nixpkgs": [
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1798224701,
+        "narHash": "sha256-sKozm31buKVcVb8XURBwO88MytIuEuSlw7K+XeYK0js=",
+        "owner": "cramt",
+        "repo": "triskaidekaphile",
+        "rev": "27d78d88adf2f98cfd0396fe4820865845e6a5c7",
+        "type": "github"
+      },
+      "original": {
+        "owner": "cramt",
+        "repo": "triskaidekaphile",
         "type": "github"
       }
     }

@@ -1,0 +1,24 @@
+[package]
+name = "app"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+base = { path = "../base", features = ["fancy", "serde"] }
+serde = { workspace = true }
+serde_json = "1"
+anyhow = "1"
+# renamed: the code says fmt_int, the package is itoa
+fmt_int = { package = "itoa", version = "1" }
+memchr = "2"
+
+[build-dependencies]
+# the same package as a normal dependency, without its default features:
+# under resolver 2 that's a second build of memchr, for the host
+memchr = { version = "2", default-features = false }
+
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.59", features = ["Win32_Foundation"] }

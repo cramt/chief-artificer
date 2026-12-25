@@ -4,12 +4,18 @@
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixpkgs-unstable";
     flake-utils.url = "github:numtide/flake-utils";
+    # the pipelined buildRustCrate (nix/pipeline) the cargo backend builds with
+    triskaidekaphile.url = "github:cramt/triskaidekaphile";
+    triskaidekaphile.inputs.nixpkgs.follows = "nixpkgs";
   };
 
-  outputs = { self, nixpkgs, flake-utils }: let
+  outputs = { self, nixpkgs, flake-utils, triskaidekaphile }: let
     backends = import ./backends;
 
-    mkLib = pkgs: builtins.mapAttrs (_: dir: import dir { inherit pkgs; }) backends;
+    # each backend takes `pkgs` and whichever of the other inputs it names
+    callBackend = file: pkgs: let f = import file; in
+      f (builtins.intersectAttrs (builtins.functionArgs f) { inherit pkgs triskaidekaphile; });
+    mkLib = pkgs: builtins.mapAttrs (_: dir: callBackend dir pkgs) backends;
   in
     flake-utils.lib.eachDefaultSystem (system: let
       pkgs = nixpkgs.legacyPackages.${system};
@@ -38,7 +44,7 @@
         acc // nixpkgs.lib.mapAttrs' (check: drv: {
           name = "${name}-${check}";
           value = drv;
-        }) (import (backends.${name} + "/checks.nix") { inherit pkgs; })
+        }) (callBackend (backends.${name} + "/checks.nix") pkgs)
       ) {} (builtins.attrNames backends);
     }) // {
       overlays.default = final: prev: {

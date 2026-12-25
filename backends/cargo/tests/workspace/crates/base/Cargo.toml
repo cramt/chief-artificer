@@ -1,0 +1,17 @@
+[package]
+name = "base"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+serde = { workspace = true, optional = true, features = ["derive"] }
+smallvec = { version = "1", optional = true }
+# also under serde_derive, for the host, with the same (no) features: two
+# builds that differ only in profile, which must not share a file name. (The
+# package is "base" so it sorts before serde: buildRustCrate links the
+# dependencies' files in order, and the later one wins.)
+unicode-ident = "1"
+
+[features]
+# weak: asks serde for std only if something else turns serde on
+fancy = ["dep:smallvec", "serde?/std"]

@@ -1,0 +1,15 @@
+[workspace]
+members = ["crates/*"]
+resolver = "2"
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+
+[workspace.dependencies]
+serde = { version = "1", default-features = false }
+
+# Debug info for the target only (build-override leaves the host at 0): the
+# two builds of unicode-ident then differ in crate hash, not just in codegen
+[profile.release]
+debug = 1
