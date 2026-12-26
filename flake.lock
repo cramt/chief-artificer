@@ -63,11 +63,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1798226556,
-        "narHash": "sha256-M8hlCL3tVO+c+47rLJbpGMpDtkUzMxHcR3xLXsvq+9E=",
+        "lastModified": 1798283349,
+        "narHash": "sha256-IvjGVbR2shVHmtrtiLX/scrVXY3rIjmBzNRJ23FOOdw=",
         "owner": "cramt",
         "repo": "triskaidekaphile",
-        "rev": "00723132166109dfbe93b732c1ae0b4aff9c0429",
+        "rev": "a1f4b452d5c156accc33d6b5a7ba116f40aa38f4",
         "type": "github"
       },
       "original": {
