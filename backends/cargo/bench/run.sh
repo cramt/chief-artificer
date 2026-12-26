@@ -45,7 +45,7 @@ cpu_ticks() {
 prepare() {
   local variant=$1 salt=$2 edit=$3 drv
   drv=$(nix eval --builders '' --impure --raw 2>>"$log" \
-    --expr "(import $here/tk.nix { variant = \"$variant\"; salt = \"$salt\"; edit = $edit; chiefRev = \"$rev\"; }).drvPath") &&
+    --expr "(import $here/tk.nix { variant = \"$variant\"; salt = \"$salt\"; edit = $edit; editedTree = $edited; chiefRev = \"$rev\"; }).drvPath") &&
     nix copy --derivation --to "$store" "$drv" >>"$log" 2>&1 &&
     echo "$drv"
 }
@@ -93,6 +93,13 @@ timed() {
 }
 
 log=$here/results/build-${host%%.*}.log
+mkdir -p "$here/results"
+# the edited tree, on disk like a checkout (tk.nix's editedTree)
+edited=$here/results/edited-tree
+if [[ -e $edited ]]; then chmod -R u+w "$edited" && rm -rf "$edited"; fi
+cp -r "$(nix eval --impure --raw --expr "import $here/tk.nix { variant = \"source\"; salt = \"\"; chiefRev = \"$rev\"; }")" "$edited"
+chmod -R u+w "$edited"
+echo "// edited for the rebuild bench" >>"$edited/src/main.rs"
 jobs=$(ssh -o BatchMode=yes "$host" nproc)
 echo "building on $host itself, $jobs jobs x $jobs cores" >&2
 mkdir -p "$here/results"

@@ -80,9 +80,9 @@ A root member with a library and binaries is two units. The library is
 built like any other library, against its dependencies' `rmeta`, so it
 overlaps their codegen. The binaries link it, so only their link waits for
 every rlib. The library's source leaves out the binaries' entry files, so
-editing `main.rs` rebuilds only the binaries. For now the binaries' unit runs
-the build script again. The fork's `libFrom`, which takes the library's
-build-script output instead, is in progress.
+editing `main.rs` rebuilds only the binaries. The binaries' unit takes the
+library's build-script output through the fork's `libFrom` instead of
+running the script again.
 
 ## Benchmark
 
@@ -142,8 +142,8 @@ CPU-seconds against 1,429) and is left out.
 - **Native is 13% behind cargo cold, and uses 6% more CPU.** One derivation
   per crate (218, against the shim's 399), each publishing its rmeta
   mid-build, so nothing is analysed twice.
-- **The rebuild after an edit is 2.6× faster than cargo.** Editing
-  `src/main.rs` rebuilds the bins unit, the library and nothing else.
+- **The rebuild after an edit:** these numbers are wrong; see the next
+  table. The edited tree made the library rebuild too.
 - **triskaidekaphile is behind `nix build` here.** It first asks the caches
   about every missing path: 21–25 s on callisto for a salted graph that no
   cache holds, all of it before the first build. Its build phase alone
@@ -169,11 +169,36 @@ CPU-seconds against 1,429) and is left out.
     (4.7 s to compile in cargo, at 99–104 s) runs at the start of the
     library unit here, on the critical path.
   - The bins unit's link takes 12.8 s, against 9.7 s.
+- **Build scripts as derivations of their own don't help here.** The fork
+  tried compiling and running each build script in a derivation that waits
+  only for its build dependencies, as cargo's units do (32 more
+  derivations). Cold, 3 rounds: native 251.4 s before and 252.8 s with it,
+  the shim 290.8 s, native@tk 262.8 s and 265.6 s. The root's build unit
+  still finished just after tonic-prost: callisto is CPU-bound, so starting
+  work earlier doesn't finish it earlier. It isn't kept (the fork's
+  docs/research/pipelined-derivations.md).
+
+Then with the edit fixed. The edited tree used to be a `runCommand`'s
+output, and a source filtered from it with `cleanSourceWith` carries that
+builder's references: the root library's source got a new store path with
+the same contents, and the library rebuilt on every edit. run.sh now edits a
+plain copy on disk, as a checkout is. Same callisto, 3 interleaved rounds:
+
+| Variant | Cold, wall s (mean) | Spread | CPU s | Rebuild after editing `src/main.rs` |
+|---|---|---|---|---|
+| `shim` | 294.5 | 294.3–294.8 | 1,918 | 17.0 |
+| `native` | 253.6 | 252.5–255.5 | 1,523 | 16.8 |
+| `native@tk` | 261.0 | 259.5–262.2 | 1,674 | 14.8 |
+
+- **An edit to the member's binary rebuilds in 15–17 s, against 221 s for
+  cargo in one derivation**, which rebuilds everything: 13–15× faster. Only
+  the bins unit rebuilds, 45 CPU-seconds.
 
 `bench/run.sh` takes a variant as `VARIANT@tk` to build it with
 triskaidekaphile on the host (`TK`, its store path there).
-`native` needs `BENCH_NATIVE_NIX`, the patched Nix's store path, and
-`BENCH_FORK` benches another revision of the fork.
+`native` needs `BENCH_NATIVE_NIX`, the patched Nix's store path. A variant
+`VARIANT-fork` builds VARIANT with `BENCH_FORK`, another revision of the
+fork as a flake reference, so the two compare in one run.
 
 ### Where a cold build's time goes
 

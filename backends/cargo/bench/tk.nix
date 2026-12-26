@@ -11,8 +11,8 @@
 #                 = false`)
 #
 # `salt` goes into every derivation the variant builds, so a run is cold for
-# the builds and warm for fetches and toolchain. `edit` appends a comment to
-# src/main.rs: the rebuild after touching the member's own code.
+# the builds and warm for fetches and toolchain. `edit` builds editedTree, with a
+# comment appended to src/main.rs: the rebuild after touching the member's own code.
 {
   variant,
   salt,
@@ -20,6 +20,11 @@
   # this repo's commit to bench (run.sh passes HEAD), so every build in a run
   # evaluates the same code however the checkout changes meanwhile
   chiefRev,
+  # the edited tree, a plain directory as a checkout is (run.sh copies
+  # `source` and edits it). A tree a derivation wrote carries its builder's
+  # references through cleanSourceWith, so every source filtered from it,
+  # the root library's too, got a new store path and rebuilt
+  editedTree ? null,
 }:
 let
   chief = builtins.getFlake "git+file://${toString ../../..}?rev=${chiefRev}";
@@ -32,27 +37,32 @@ let
     inherit rev;
   };
   tree =
-    if edit then
-      pkgs.runCommand "triskaidekaphile-edited" { } ''
-        cp -r ${pinned} $out && chmod -R u+w $out
-        echo "// edited for the rebuild bench" >>$out/src/main.rs
-      ''
+    if !edit then
+      pinned
+    else if editedTree == null then
+      throw "edit needs editedTree"
     else
-      pinned;
+      editedTree;
 
   # the fork as of `rev`: no `pipelined = false`
   forkBefore = builtins.getFlake "github:cramt/triskaidekaphile/${rev}";
 
+  # VARIANT-fork: VARIANT with BENCH_FORK, another triskaidekaphile flake,
+  # as the fork, to bench a change to it against the locked one in one run
+  fork = lib.hasSuffix "-fork" variant;
   ours =
     {
       pipeline,
-      # BENCH_FORK: another triskaidekaphile flake for the fork, to bench a
-      # change to it before chief-artificer locks it
       triskaidekaphile ?
         let
           f = builtins.getEnv "BENCH_FORK";
         in
-        if f == "" then chief.inputs.triskaidekaphile else builtins.getFlake f,
+        if !fork then
+          chief.inputs.triskaidekaphile
+        else if f == "" then
+          throw "a -fork variant needs BENCH_FORK, a flake reference"
+        else
+          builtins.getFlake f,
     }:
     ((import "${chief}/backends/cargo" { inherit pkgs triskaidekaphile; }).mkWorkspace {
       workspace = tree;
@@ -61,6 +71,8 @@ let
     }).packages.triskaidekaphile;
 
   variants = {
+    # not a variant: the tree run.sh copies to edit
+    source = "${pinned}";
     cargo =
       (pkgs.rustPlatform.buildRustPackage {
         pname = "triskaidekaphile";
@@ -100,4 +112,4 @@ let
     };
   };
 in
-variants.${variant} or (throw "variant is one of ${lib.concatStringsSep ", " (builtins.attrNames variants)}")
+variants.${lib.removeSuffix "-fork" variant} or (throw "variant is one of ${lib.concatStringsSep ", " (builtins.attrNames variants)}")
