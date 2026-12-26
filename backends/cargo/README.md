@@ -102,8 +102,27 @@ starts, and the variants are interleaved. Results go to `bench/results/`.
 The results once published here, from callisto at `29875c2`, were invalid.
 callisto's daemon hands builds to its build pool, and the client's
 `--builders ''` doesn't reach it over `ssh-ng://`, so 976 of those builds ran
-on saturn. run.sh is being changed to build on the host itself; numbers
-follow from that rerun.
+on saturn. run.sh now evaluates on the machine it runs on and builds on the
+host through `ssh <host> nix build --builders ''`, with one job and one
+core per thread there. It fails any run in which a build went to another
+machine.
+
+Results from callisto, 2026-12-26: 8 jobs × 8 cores, 3 interleaved rounds,
+before the root split (179f991). `shim, lean` is the fork's `lean` builder
+(triskaidekaphile a1f4b45) for the 328 of 399 derivations whose crate has no
+build.rs.
+
+| Variant | Cold, wall s (mean) | Spread | CPU s | Rebuild after editing `src/main.rs` |
+|---|---|---|---|---|
+| `cargo` | 225.0 | 224.2–226.3 | 1,433 | 225.0 |
+| `shim` | 315.9 | 311.4–321.6 | 2,042 | 79.6 |
+| `shim, lean` | 294.1 | 291.4–295.8 | 1,901 | 79.6 |
+
+- **A rebuild after editing the member's code is 2.8× faster than cargo
+  in one derivation.** Only the member's crate rebuilds.
+- **A cold build is 31% slower than cargo with lean, 40% without.**
+  Lean takes 22 s and 141 CPU-seconds (7%) off, all of it stdenv's setup.
+  The rest is analysing each split crate twice and the scheduling below.
 
 ### Where a cold build's time goes
 

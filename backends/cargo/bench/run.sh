@@ -8,9 +8,10 @@
 # the toolchain and protobuf are already on the machine and no variant pays
 # for them. Each round then runs every variant (the order rotating per
 # round) with a fresh salt of its own, cold, followed by its `edit` rebuild
-# on that same salt. CPU seconds come from the machine's /proc/stat, so they need `ssh
-# <host>` to work and the machine to be otherwise idle. Without it they're
-# "-".
+# on that same salt. Builds run through `ssh <host>`, as a user the host's
+# daemon trusts, with remote builders off and as many jobs and cores as the
+# host has threads. CPU seconds come from the machine's /proc/stat, so the
+# machine should be otherwise idle.
 # Results: one TSV line per build, on stdout and in results/<host>.tsv.
 set -euo pipefail
 export LC_ALL=C
@@ -30,22 +31,50 @@ echo "benching chief-artificer $rev" >&2
 
 cpu_ticks() {
   # user + nice + system over all cores, in USER_HZ
-  timeout 10 ssh -o BatchMode=yes "${host%%.*}" "awk '/^cpu /{print \$2+\$3+\$4}' /proc/stat" 2>/dev/null || echo -
+  timeout 10 ssh -o BatchMode=yes "$host" "awk '/^cpu /{print \$2+\$3+\$4}' /proc/stat" 2>/dev/null || echo -
 }
 
+# Evaluated here, built by the host's own daemon through a shell there: over
+# ssh-ng the client's --builders '' doesn't reach the daemon (the proxy drops
+# SetOptions), so a host with remote builders configured hands the builds to
+# them, and the times are the pool's. callisto's sent them to saturn.
+#
+# The .drv, evaluated here and copied to the host's store (not timed). What
+# evaluation builds (the edited source tree) is built here too, not by this
+# machine's remote builders.
+prepare() {
+  local variant=$1 salt=$2 edit=$3 drv
+  drv=$(nix eval --builders '' --impure --raw 2>>"$log" \
+    --expr "(import $here/tk.nix { variant = \"$variant\"; salt = \"$salt\"; edit = $edit; chiefRev = \"$rev\"; }).drvPath") &&
+    nix copy --derivation --to "$store" "$drv" >>"$log" 2>&1 &&
+    echo "$drv"
+}
+
+# Fails if any build went to another machine, so a pool's time is never
+# reported as the host's
 build() {
-  local variant=$1 salt=$2 edit=$3
-  nix build --impure --no-link --eval-store auto --store "$store" --builders '' \
-    --max-jobs 16 --cores 16 \
-    --expr "import $here/tk.nix { variant = \"$variant\"; salt = \"$salt\"; edit = $edit; chiefRev = \"$rev\"; }" \
-    >>"$here/results/build-${host%%.*}.log" 2>&1
+  local drv=$1 out
+  out=$(mktemp)
+  ssh -o BatchMode=yes "$host" "nix build --no-link --builders '' --max-jobs $jobs --cores $jobs '$drv^*'" >"$out" 2>&1 || {
+    cat "$out" >>"$log"
+    rm -f "$out"
+    return 1
+  }
+  cat "$out" >>"$log"
+  if grep -q "^building '.*' on '" "$out"; then
+    echo "a build was sent to another machine" >>"$log"
+    rm -f "$out"
+    return 1
+  fi
+  rm -f "$out"
 }
 
 timed() {
-  local variant=$1 salt=$2 edit=$3 c0 c1 t0 t1 rc=0
+  local variant=$1 salt=$2 edit=$3 c0 c1 t0 t1 rc=0 drv
+  drv=$(prepare "$variant" "$salt" "$edit") || drv=
   c0=$(cpu_ticks)
   t0=$EPOCHREALTIME
-  build "$variant" "$salt" "$edit" || rc=$?
+  if [[ -n $drv ]]; then build "$drv" || rc=$?; else rc=1; fi
   t1=$EPOCHREALTIME
   c1=$(cpu_ticks)
   local cpu=-
@@ -54,10 +83,15 @@ timed() {
     "$(awk "BEGIN{print $t1 - $t0}")" "$cpu"
 }
 
+log=$here/results/build-${host%%.*}.log
+jobs=$(ssh -o BatchMode=yes "$host" nproc)
+echo "building on $host itself, $jobs jobs x $jobs cores" >&2
 mkdir -p "$here/results"
 exec > >(tee "$here/results/${host%%.*}.tsv")
 echo "warming up: every variant unsalted" >&2
-for v in "${variants[@]}"; do build "$v" warmup false; done
+for v in "${variants[@]}"; do
+  drv=$(prepare "$v" warmup false) && build "$drv" || { echo "warm-up of $v failed; see $log" >&2; exit 1; }
+done
 
 printf 'host\tvariant\tkind\trc\twall_s\tcpu_s\n'
 n=${#variants[@]}
