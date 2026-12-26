@@ -76,6 +76,14 @@ which saves the shim a second analysis in front of its rlib. It still
 compiles against its own dependencies' `rmeta`. In triskaidekaphile's graph,
 16 libraries are built this way, besides the proc-macros.
 
+A root member with a library and binaries is two units. The library is
+built like any other library, against its dependencies' `rmeta`, so it
+overlaps their codegen. The binaries link it, so only their link waits for
+every rlib. The library's source leaves out the binaries' entry files, so
+editing `main.rs` rebuilds only the binaries. For now the binaries' unit runs
+the build script again. The fork's `libFrom`, which takes the library's
+build-script output instead, is in progress.
+
 ## Benchmark
 
 `bench/run.sh <host> <rounds>` builds triskaidekaphile (pinned) five ways on
@@ -91,30 +99,40 @@ Each round is a cold build with a fresh salt, then the rebuild after an edit
 to the member's `src/main.rs`. Everything is fetched once before timing
 starts, and the variants are interleaved. Results go to `bench/results/`.
 
-Results from callisto at `29875c2`, wall seconds, mean of 3 rounds (one-run
-spread in parentheses):
+The results once published here, from callisto at `29875c2`, were invalid.
+callisto's daemon hands builds to its build pool, and the client's
+`--builders ''` doesn't reach it over `ssh-ng://`, so 976 of those builds ran
+on saturn. run.sh is being changed to build on the host itself; numbers
+follow from that rerun.
 
-| Variant | Cold build | Rebuild after editing `src/main.rs` |
-|---|---|---|
-| `cargo` | 190 (108–232) | 127 (67–231) |
-| `crate2nix` | 346 (323–365) | 112 (103–121), 2 runs |
-| `plain` | 307 (293–330) | 54 (43–62) |
-| `shim` | 278 (245–298) | 58 (47–69), 2 runs |
-| `shim-splitall` | 292 (251–318) | 63 (55–72), 2 runs |
+### Where a cold build's time goes
 
-What these say:
+One cold build of each variant on callisto (8 jobs × 8 cores, no
+offloading: every build's machine field in the internal-json log is
+callisto's own), with the derivation graph from `nix derivation show`:
 
-- **A rebuild after editing the member's code is 2–4× faster than cargo
-  in one derivation.** Only the member's own crate rebuilds.
-- **A cold build is about 45% slower than cargo in one derivation.** It's
-  still 20% faster than crate2nix. The gap is the per-derivation cost of
-  300-odd crates.
-- **The shim beats plain buildRustCrate by about 10% cold.**
-- **Leaving unread rmeta out (shim vs shim-splitall) is within the noise.**
+| | wall |
+|---|---|
+| `cargo` | 234 s |
+| `shim`, `nix build` | 317 s |
+| `shim`, built by triskaidekaphile | 309 s |
+| `plain` | 451 s |
 
-There are no CPU-seconds: callisto rejects shell SSH. Three rebuild runs
-failed when callisto wouldn't accept the edited source tree, which is built
-on the evaluating machine and unsigned.
+- **Under `nix build`, the critical chain queued.** pin-project-lite's rmeta
+  stage, the head of the chain through tokio, h2, hyper and tonic, was
+  ready at 36 s and started at 162 s: Nix starts ready builds in no
+  particular order. triskaidekaphile, which ranks the critical path first,
+  started it at 0.1 s and had the chain's rmeta done by 90 s.
+- **Then the build is bound by its total work.** About 2,000 CPU-seconds
+  on 8 threads, plus the root crate, which waited for every rlib and then
+  ran alone for 79 s. Hence building a root's library and binaries as two
+  units (Pipelining, above).
+- **The shim analyses each split crate twice.** The rmeta stage is 23% of
+  all build time (382 of 1,663 build-seconds), all repeated in the rlib
+  stage. The native backend does it once.
+- **Each derivation costs about 1 s of stdenv setup and fixup.** That's
+  about 410 build-seconds over 399 derivations, 25%, which cargo doesn't
+  pay.
 
 ## Arguments
 
