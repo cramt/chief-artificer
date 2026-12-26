@@ -1,4 +1,5 @@
 fn main() -> anyhow::Result<()> {
+    assert_eq!(app::bananas(), env!("BANANA_AS"));
     let words = base::words("hello from nix");
     let json = serde_json::to_string(&base::Greeting { to: words[2] })?;
     let mut buf = fmt_int::Buffer::new();
@@ -6,7 +7,7 @@ fn main() -> anyhow::Result<()> {
     println!(
         "{json} {} {} {pid_ok} {} {}",
         buf.format(words.len()),
-        env!("BANANA_AS"),
+        app::bananas(),
         memchr::memchr(b'x', b"nix").is_some(),
         base::is_ident_start('n')
     );

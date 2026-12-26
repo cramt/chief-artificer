@@ -108,6 +108,31 @@ let
         ) reachable
       );
 
+      # With the fork, a root with a library and binaries is built as two
+      # units. The library is the one every other member's units already
+      # use: it compiles against its dependencies' metadata, so it overlaps
+      # their codegen as cargo's does. The binaries link it, so only their
+      # link waits for every rlib. On one unit, the library's whole compile
+      # (58 s of triskaidekaphile's 79 s) waited for the last dependency's
+      # rlib and then ran alone.
+      p0 = graph.${id};
+      splitRoot = pipelining && p0.hasLib && p0.bins != [ ] && p0.source.type == "path";
+      # paths relative to the package, out of its source: the library's
+      # source without the binaries' entry files (so editing main.rs rebuilds
+      # only the binaries, as with cargo), the binaries' without the
+      # library's
+      without =
+        p: label: rels: src:
+        let
+          drop = map (r: "${toString p.info.dir}/${r}") rels;
+        in
+        lib.cleanSourceWith {
+          name = "${p.name}-${label}-src";
+          inherit src;
+          filter = path: _: !(builtins.elem path drop);
+        };
+      binEntries = p: lib.concatMap (b: lib.optional ((b.path or null) != null) b.path) p.bins;
+
       mkUnit =
         {
           id,
@@ -116,6 +141,14 @@ let
         }:
         let
           p = graph.${id};
+          isRootLib = splitRoot && !root && unitName id kind == rootKey;
+          src =
+            if splitRoot && root then
+              { src = without p "bin" [ p.libPath ] (srcOf p).src; }
+            else if isRootLib then
+              { src = without p "lib" (binEntries p) (srcOf p).src; }
+            else
+              srcOf p;
           children = childrenOf id kind;
           built = c: units.${unitName c.e.pkgId c.kind};
           normal = builtins.filter (c: c.e.kind == "normal") children;
@@ -136,7 +169,7 @@ let
             procMacro = p.procMacro;
             type = p.crateType;
             features = res.features (fkey id kind);
-            dependencies = map built normal;
+            dependencies = map built normal ++ lib.optional (splitRoot && root) units.${rootKey};
             buildDependencies = map built build;
             crateRenames = lib.mapAttrs (_: cs: map (c: { inherit (graph.${c.e.pkgId}) version; rename = c.e.key; }) cs) (
               lib.groupBy (c: graph.${c.e.pkgId}.name) renamed
@@ -146,8 +179,8 @@ let
             inherit (profile) release;
             inherit (prof) codegenUnits extraRustcOpts;
           }
-          // srcOf p
-          // lib.optionalAttrs (p.libPath != null) { inherit (p) libPath; }
+          // src
+          // lib.optionalAttrs (p.libPath != null && !(splitRoot && root)) { inherit (p) libPath; }
           // lib.optionalAttrs (p.build != null) { inherit (p) build; }
           // lib.optionalAttrs (p.links != null) { inherit (p) links; }
           // lib.optionalAttrs (p.description != null) { inherit (p) description; }
