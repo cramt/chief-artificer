@@ -51,11 +51,19 @@ prepare() {
 }
 
 # Fails if any build went to another machine, so a pool's time is never
-# reported as the host's
+# reported as the host's. Runner tk (a variant given as VARIANT@tk) builds
+# with triskaidekaphile on the host
+# (TK, a store path there) against that host's daemon alone, learning costs
+# into one history file there across the whole run; otherwise `nix build`.
 build() {
-  local drv=$1 out
+  local drv=$1 runner=$2 out cmd
   out=$(mktemp)
-  ssh -o BatchMode=yes "$host" "nix build --no-link --builders '' --max-jobs $jobs --cores $jobs '$drv^*'" >"$out" 2>&1 || {
+  if [[ $runner == tk ]]; then
+    cmd="$TK build --store daemon --history /tmp/cargo-bench-tk-history.json --quiet '$drv'"
+  else
+    cmd="nix build --no-link --builders '' --max-jobs $jobs --cores $jobs '$drv^*'"
+  fi
+  ssh -o BatchMode=yes "$host" "$cmd" >"$out" 2>&1 || {
     cat "$out" >>"$log"
     rm -f "$out"
     return 1
@@ -70,16 +78,17 @@ build() {
 }
 
 timed() {
-  local variant=$1 salt=$2 edit=$3 c0 c1 t0 t1 rc=0 drv
+  local spec=$1 salt=$2 edit=$3 c0 c1 t0 t1 rc=0 drv variant=${1%@*} runner=nix
+  [[ $spec == *@* ]] && runner=${spec#*@}
   drv=$(prepare "$variant" "$salt" "$edit") || drv=
   c0=$(cpu_ticks)
   t0=$EPOCHREALTIME
-  if [[ -n $drv ]]; then build "$drv" || rc=$?; else rc=1; fi
+  if [[ -n $drv ]]; then build "$drv" "$runner" || rc=$?; else rc=1; fi
   t1=$EPOCHREALTIME
   c1=$(cpu_ticks)
   local cpu=-
   if [[ $c0 != - && $c1 != - ]]; then cpu=$(((c1 - c0) / 100)); fi
-  printf '%s\t%s\t%s\t%s\t%.1f\t%s\n' "$host" "$variant" "$([[ $edit == true ]] && echo edit || echo cold)" "$rc" \
+  printf '%s\t%s\t%s\t%s\t%.1f\t%s\n' "$host" "$spec" "$([[ $edit == true ]] && echo edit || echo cold)" "$rc" \
     "$(awk "BEGIN{print $t1 - $t0}")" "$cpu"
 }
 
@@ -90,7 +99,8 @@ mkdir -p "$here/results"
 exec > >(tee "$here/results/${host%%.*}.tsv")
 echo "warming up: every variant unsalted" >&2
 for v in "${variants[@]}"; do
-  drv=$(prepare "$v" warmup false) && build "$drv" || { echo "warm-up of $v failed; see $log" >&2; exit 1; }
+  r=nix; [[ $v == *@* ]] && r=${v#*@}
+  drv=$(prepare "${v%@*}" warmup false) && build "$drv" "$r" || { echo "warm-up of $v failed; see $log" >&2; exit 1; }
 done
 
 printf 'host\tvariant\tkind\trc\twall_s\tcpu_s\n'
@@ -101,7 +111,7 @@ for ((r = 0; r < rounds; r++)); do
     # one salt per variant: variants share derivations (shim and
     # shim-splitall's split crates are the same ones), and a shared salt
     # would let a later one reuse an earlier one's builds
-    salt="bench-$(date +%s)-$r-$v"
+    salt="bench-$(date +%s)-$r-${v//@/-}"
     timed "$v" "$salt" false
     timed "$v" "$salt" true
   done

@@ -124,6 +124,57 @@ build.rs.
   Lean takes 22 s and 141 CPU-seconds (7%) off, all of it stdenv's setup.
   The rest is analysing each split crate twice and the scheduling below.
 
+Then with the root split and `libFrom` (2581be0), and the native backend,
+on callisto running nixconf 07a59b4a's daemon (the pipelined-outputs patch).
+A variant `@tk` is built by triskaidekaphile (ffc82f0's parent) on callisto
+against its own daemon; the rest by `nix build`. 3 interleaved rounds; the
+first round's `cargo` ran while something else loaded callisto (3,872
+CPU-seconds against 1,429) and is left out.
+
+| Variant | Cold, wall s (mean) | Spread | CPU s | Rebuild after editing `src/main.rs` |
+|---|---|---|---|---|
+| `cargo` | 223.2 | 222.8–223.6 (2 runs) | 1,429 | 220.9 |
+| `shim` | 290.7 | 288.7–294.3 | 1,906 | 85.0 |
+| `shim@tk` | 317.2 | 314.6–319.5 | 2,089 | 81.9 |
+| `native@tk` | 262.9 | 262.0–264.1 | 1,672 | 82.2 |
+| `native` | 253.0 | 251.8–255.1 | 1,519 | 84.9 |
+
+- **Native is 13% behind cargo cold, and uses 6% more CPU.** One derivation
+  per crate (218, against the shim's 399), each publishing its rmeta
+  mid-build, so nothing is analysed twice.
+- **The rebuild after an edit is 2.6× faster than cargo.** Editing
+  `src/main.rs` rebuilds the bins unit, the library and nothing else.
+- **triskaidekaphile is behind `nix build` here.** It first asks the caches
+  about every missing path: 21–25 s on callisto for a salted graph that no
+  cache holds, all of it before the first build. Its build phase alone
+  (240 s in a traced run) is ahead of `nix build`'s 253 s. Asking 192 paths
+  at once instead of 64 (triskaidekaphile ffc82f0) brings planning from
+  luna down from 18.1 s to 13.1 s.
+- **A machine-wide jobserver doesn't help.** Built with
+  `CARGO_MAKEFLAGS=--jobserver-auth=fifo:` on a FIFO with 8 tokens given
+  to every build as a sandbox path: 251.7 s (2 runs) against 253.4 s
+  without (3 runs). The chain crates aren't slowed by thread
+  oversubscription: in the traced run they ran 3.6–8.6× slower than alone
+  (tokio 40.9 s against 11.3 s), but tokio had 1.2 cores' worth of CPU in
+  that time. The machine was busy, and a jobserver caps threads; it doesn't
+  give the critical chain priority.
+- **Where the remaining 30 s go,** from cargo's `--timings` on the same
+  build on callisto (214.6 s inside cargo):
+  - The chain reaches the root's library 11 s later (157 s against
+    146 s). The lag is there from the first links: quote takes 5 s, against
+    0.9 s in cargo, because each crate pays its own derivation's start and
+    a build script compiles inside its crate's derivation, after its
+    dependencies. Cargo compiles build scripts early, off the chain.
+  - The root's library takes 70 s, against 58.6 s. The root's build script
+    (4.7 s to compile in cargo, at 99–104 s) runs at the start of the
+    library unit here, on the critical path.
+  - The bins unit's link takes 12.8 s, against 9.7 s.
+
+`bench/run.sh` takes a variant as `VARIANT@tk` to build it with
+triskaidekaphile on the host (`TK`, its store path there).
+`native` needs `BENCH_NATIVE_NIX`, the patched Nix's store path, and
+`BENCH_FORK` benches another revision of the fork.
+
 ### Where a cold build's time goes
 
 One cold build of each variant on callisto (8 jobs × 8 cores, no

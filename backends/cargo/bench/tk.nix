@@ -46,7 +46,13 @@ let
   ours =
     {
       pipeline,
-      triskaidekaphile ? chief.inputs.triskaidekaphile,
+      # BENCH_FORK: another triskaidekaphile flake for the fork, to bench a
+      # change to it before chief-artificer locks it
+      triskaidekaphile ?
+        let
+          f = builtins.getEnv "BENCH_FORK";
+        in
+        if f == "" then chief.inputs.triskaidekaphile else builtins.getFlake f,
     }:
     ((import "${chief}/backends/cargo" { inherit pkgs triskaidekaphile; }).mkWorkspace {
       workspace = tree;
@@ -73,6 +79,21 @@ let
     };
     plain = ours { pipeline = null; };
     shim = ours { pipeline = { backend = "shim"; }; };
+    # one derivation per crate that publishes its rmeta mid-build: needs a
+    # daemon with the pipelined-outputs patch, and `nix`, that patched Nix for
+    # the builders' closure (a store path, BENCH_NATIVE_NIX). Only a scheduler
+    # that reads the publish (triskaidekaphile: RUNNER=tk) starts dependents
+    # early; `nix build` waits for each whole derivation.
+    native = ours {
+      pipeline = {
+        backend = "native";
+        nix =
+          let
+            p = builtins.getEnv "BENCH_NATIVE_NIX";
+          in
+          if p == "" then throw "the native variant needs BENCH_NATIVE_NIX, a patched Nix's store path" else builtins.storePath p;
+      };
+    };
     shim-splitall = ours {
       pipeline = { backend = "shim"; };
       triskaidekaphile = forkBefore;
