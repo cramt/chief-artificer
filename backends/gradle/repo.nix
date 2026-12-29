@@ -1,8 +1,11 @@
-# Artifacts → one fetchurl each → an offline Maven repository.
+# Artifacts → one fetch each → an offline Maven repository.
 #
 # The lockfile records hashes but not which repository served each file, so
-# every artifact tries `repositories` in order; fetchurl moves to the next URL
-# on a 404. The hash pins the content whichever one answers.
+# every artifact tries `repositories` in order and keeps the first copy whose
+# sha256 is the locked one. Not fetchurl, which keeps the first copy that
+# answers at all: repositories can serve different bytes under one path.
+# Maven Central's Kotlin compose plugin marker 2.1.20 is not the Plugin
+# Portal's, and Gradle locked the Portal's.
 #
 # It also records a Gradle-module file under its logical `name`, which can
 # differ from the `url` it's published at (okio 2.9.0's `okio-jvm-2.9.0.jar`
@@ -12,7 +15,9 @@
 # asks for it.
 {
   lib,
-  fetchurl,
+  stdenvNoCC,
+  curl,
+  cacert,
   runCommand,
   writeText,
   python3,
@@ -21,13 +26,26 @@
     "https://repo.maven.apache.org/maven2"
     "https://dl.google.com/dl/android/maven2"
     "https://plugins.gradle.org/m2"
+    # Last: it builds a GitHub tag on the first request for it. Libraries
+    # published nowhere else (com.github.Dimezis:BlurView) come from here.
+    "https://jitpack.io"
   ];
 
+  # Same name, flat hash and so the same store path as the fetchurl this
+  # replaced, so artifacts already in a store or cache stay valid.
   fetchPath = repositories: path: sha256:
-    fetchurl {
+    stdenvNoCC.mkDerivation {
       name = lib.strings.sanitizeDerivationName (baseNameOf path);
       urls = map (r: "${r}/${path}") repositories;
-      inherit sha256;
+      nativeBuildInputs = [ curl ];
+      SSL_CERT_FILE = "${cacert}/etc/ssl/certs/ca-bundle.crt";
+      outputHashMode = "flat";
+      outputHashAlgo = "sha256";
+      outputHash = sha256;
+      impureEnvVars = lib.fetchers.proxyImpureEnvVars;
+      preferLocalBuild = true;
+      allowSubstitutes = true;
+      builder = ./fetch-artifact.sh;
     };
 
   fetchArtifact = repositories: a: fetchPath repositories a.path a.sha256;

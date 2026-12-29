@@ -29,7 +29,7 @@ Any other attribute goes to `stdenv.mkDerivation` as is.
 | `verificationMetadata` | `src + "/gradle/verification-metadata.xml"` | the lockfile |
 | `gradle` | from `gradle/wrapper/gradle-wrapper.properties` | a Gradle derivation |
 | `jdk` | 21 for Gradle ≥ 8.5, else 17 | JDK Gradle runs on |
-| `repositories` | Maven Central, Google, Gradle Plugin Portal | tried in order per artifact |
+| `repositories` | Maven Central, Google, Gradle Plugin Portal, JitPack | tried in order per artifact, first one with the locked hash wins |
 | `gradleEnv` | `{}` | env vars for both the build and the lock script |
 | `javaToolchains` | JDK 17 and 21 | JDKs for `jvmToolchain(n)`; auto-download is off |
 | `localArtifacts` | `_: false` | artifact → bool: served by an in-tree `file:` repository, so not fetched |
@@ -52,9 +52,12 @@ because Gradle only records what those tasks resolved.
 ## How it works
 
 1. `parser.py` (IFD) reads the metadata into `{ group, name, version, file, sha256 }`.
-2. Each artifact is one `fetchurl`. The metadata doesn't say which repository
-   served a file, so every fetch tries `repositories` in order. The hash pins
-   the content whichever one answers.
+2. Each artifact is one fixed-output fetch. The metadata doesn't say which
+   repository served a file, so every fetch tries `repositories` in order and
+   keeps the first copy with the locked sha256. Repositories can serve
+   different bytes under one path (Maven Central's Kotlin compose plugin
+   marker 2.1.20 isn't the Plugin Portal's), so the first answer isn't
+   enough.
 3. The fetches are symlinked into Maven layout as one offline repo.
 4. `offline.init.gradle` rewrites the URL of every Maven repository the build
    declares (settings, plugin management, buildscript, projects, included
